@@ -47,6 +47,9 @@ class ProvedorServiceTest {
         DetectorDeSegredos detectorDeSegredos() { return new DetectorDeSegredos(); }
 
         @Bean
+        com.fasterxml.jackson.databind.ObjectMapper objectMapper() { return new com.fasterxml.jackson.databind.ObjectMapper(); }
+
+        @Bean
         RelogioPort relogio() {
             return new RelogioPort() {
                 public Instant agora() { return Instant.parse("2026-12-06T12:00:00Z"); }

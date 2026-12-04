@@ -39,6 +39,7 @@ class ModeloProtegidoTest {
     private final AtomicInteger chamadas = new AtomicInteger();
     private volatile int status = 200;
     private volatile String conteudo = "ok";
+    private volatile boolean pedirFerramenta;
     private final List<String> mascarados = new ArrayList<>();
 
     private final SegredosDoUsuario segredos = new SegredosDoUsuario(null, null, null) {
@@ -59,9 +60,13 @@ class ModeloProtegidoTest {
         servidor.createContext("/v1/chat/completions", troca -> {
             chamadas.incrementAndGet();
             corpos.add(new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String mensagem = pedirFerramenta
+                    ? "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\","
+                    + "\"function\":{\"name\":\"criar_tarefa\",\"arguments\":\"{\\\"squadId\\\":1,\\\"titulo\\\":\\\"Revisar GMUD\\\"}\"}}]}"
+                    : "{\"role\":\"assistant\",\"content\":\"" + conteudo + "\"}";
             byte[] resposta = status == 200
                     ? ("{\"id\":\"x\",\"object\":\"chat.completion\",\"created\":1,\"model\":\"m\",\"choices\":[{\"index\":0,"
-                    + "\"message\":{\"role\":\"assistant\",\"content\":\"" + conteudo + "\"},\"finish_reason\":\"stop\"}],"
+                    + "\"message\":" + mensagem + ",\"finish_reason\":\"" + (pedirFerramenta ? "tool_calls" : "stop") + "\"}],"
                     + "\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2}}").getBytes(StandardCharsets.UTF_8)
                     : "{\"error\":{\"message\":\"detalhe interno do provedor\"}}".getBytes(StandardCharsets.UTF_8);
             troca.getResponseHeaders().add("Content-Type", "application/json");
@@ -93,7 +98,7 @@ class ModeloProtegidoTest {
 
         var r = protegido().responder(conexao(), List.of(
                 new Mensagem(Papel.SISTEMA, "Voce e o Geomis."),
-                new Mensagem(Papel.USUARIO, "Anota: " + OUTRA_CHAVE + ", cpf " + cpf + " e token " + github)), 50);
+                new Mensagem(Papel.USUARIO, "Anota: " + OUTRA_CHAVE + ", cpf " + cpf + " e token " + github)), List.of(), 50);
 
         assertThat(corpos).hasSize(1);
         assertThat(corpos.get(0)).doesNotContain(OUTRA_CHAVE, CHAVE_DO_PROVEDOR, cpf, github)
@@ -106,21 +111,49 @@ class ModeloProtegidoTest {
     @Test
     void guardaFinalBarraSegredoSeAlguemPularOProxy() {
         ModeloIA semProxy = new ModeloOpenAiCompativel(segredos);
-        assertThatThrownBy(() -> semProxy.responder(conexao(), List.of(new Mensagem(Papel.USUARIO, "vaza " + OUTRA_CHAVE)), 50))
-                .isInstanceOf(SegredoNoEnvioException.class);
+        assertThatThrownBy(() -> semProxy.responder(conexao(), List.of(new Mensagem(Papel.USUARIO, "vaza " + OUTRA_CHAVE)),
+                List.of(), 50)).isInstanceOf(SegredoNoEnvioException.class);
         assertThat(chamadas.get()).isZero();
+    }
+
+    @Test
+    void ferramentasVaoComoDefinicaoEPedidoEResultadoFazemOCiclo() {
+        var ferramenta = new ModeloIA.Ferramenta("criar_tarefa", "Cria tarefa", """
+                {"type":"object","properties":{"titulo":{"type":"string"}}}""");
+        pedirFerramenta = true;
+        var r = protegido().responder(conexao(), List.of(new Mensagem(Papel.USUARIO, "cria uma tarefa")), List.of(ferramenta), 50);
+
+        assertThat(corpos.get(0)).contains("\"tools\"", "\"criar_tarefa\"");
+        assertThat(r.chamadas()).singleElement().satisfies(c -> {
+            assertThat(c.id()).isEqualTo("call_1");
+            assertThat(c.nome()).isEqualTo("criar_tarefa");
+            assertThat(c.argumentos()).contains("Revisar GMUD");
+        });
+
+        pedirFerramenta = false;
+        conteudo = "Criei a tarefa.";
+        var fim = protegido().responder(conexao(), List.of(
+                new Mensagem(Papel.USUARIO, "cria uma tarefa"),
+                Mensagem.pedido("", r.chamadas()),
+                Mensagem.resultado("call_1", "criar_tarefa", "{\"id\":42,\"token\":\"" + OUTRA_CHAVE + "\"}")),
+                List.of(ferramenta), 50);
+
+        assertThat(corpos.get(1)).contains("\"tool_call_id\":\"call_1\"", "\"role\":\"tool\"")
+                .doesNotContain(OUTRA_CHAVE);
+        assertThat(fim.texto()).isEqualTo("Criei a tarefa.");
+        assertThat(fim.chamadas()).isEmpty();
     }
 
     @Test
     void errosDoProvedorViramMensagensFixasEFalhaTemporariaTentaDeNovoUmaVez() {
         status = 401;
-        assertThatThrownBy(() -> protegido().responder(conexao(), List.of(new Mensagem(Papel.USUARIO, "oi")), 10))
+        assertThatThrownBy(() -> protegido().responder(conexao(), List.of(new Mensagem(Papel.USUARIO, "oi")), List.of(), 10))
                 .isInstanceOf(ErroDoProvedorException.class).hasMessage("Chave invalida ou sem permissao no provedor");
         assertThat(chamadas.get()).isEqualTo(1);
 
         status = 503;
         chamadas.set(0);
-        assertThatThrownBy(() -> protegido().responder(conexao(), List.of(new Mensagem(Papel.USUARIO, "oi")), 10))
+        assertThatThrownBy(() -> protegido().responder(conexao(), List.of(new Mensagem(Papel.USUARIO, "oi")), List.of(), 10))
                 .isInstanceOf(ErroDoProvedorException.class).hasMessageNotContaining("detalhe interno");
         assertThat(chamadas.get()).isEqualTo(2);
     }

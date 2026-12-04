@@ -7,7 +7,10 @@ import java.util.List;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
@@ -39,7 +42,7 @@ public class ModeloOpenAiCompativel implements ModeloIA {
     }
 
     @Override
-    public Resposta responder(Conexao c, List<Mensagem> mensagens, int maxTokens) {
+    public Resposta responder(Conexao c, List<Mensagem> mensagens, List<Ferramenta> ferramentas, int maxTokens) {
         RestClient.Builder http = RestClient.builder()
                 .requestFactory(ClienteHttp.fabrica())
                 .requestInterceptor(new GuardaFinal(segredos.valores()))
@@ -57,14 +60,18 @@ public class ModeloOpenAiCompativel implements ModeloIA {
                 .defaultOptions(OpenAiChatOptions.builder()
                         .model(c.modelo())
                         .maxTokens(maxTokens)
+                        .toolCallbacks(ferramentas.stream().map(SoDefinicao::new).map(ToolCallback.class::cast).toList())
                         .internalToolExecutionEnabled(false)
                         .build())
                 .retryTemplate(novaTentativa)
                 .build();
         try {
             ChatResponse r = chat.call(new Prompt(paraSpringAi(mensagens)));
-            String texto = r.getResult() == null ? null : r.getResult().getOutput().getText();
-            return new Resposta(texto == null ? "" : texto, 0);
+            if (r.getResult() == null) return new Resposta("", List.of(), 0);
+            AssistantMessage saida = r.getResult().getOutput();
+            List<ChamadaFerramenta> chamadas = saida.getToolCalls().stream()
+                    .map(t -> new ChamadaFerramenta(t.id(), t.name(), t.arguments())).toList();
+            return new Resposta(saida.getText(), chamadas, 0);
         } catch (ResourceAccessException e) {
             throw new ErroDoProvedorException("O provedor de IA nao respondeu a tempo", true);
         }
@@ -74,7 +81,28 @@ public class ModeloOpenAiCompativel implements ModeloIA {
         return mensagens.stream().<Message>map(m -> switch (m.papel()) {
             case SISTEMA -> new SystemMessage(m.texto());
             case USUARIO -> new UserMessage(m.texto());
-            case ASSISTENTE -> new AssistantMessage(m.texto());
+            case ASSISTENTE -> AssistantMessage.builder()
+                    .content(m.texto())
+                    .toolCalls(m.chamadas().stream()
+                            .map(c -> new AssistantMessage.ToolCall(c.id(), "function", c.nome(), c.argumentos())).toList())
+                    .build();
+            case FERRAMENTA -> ToolResponseMessage.builder()
+                    .responses(List.of(new ToolResponseMessage.ToolResponse(m.idChamada(), m.nomeFerramenta(), m.texto())))
+                    .build();
         }).toList();
+    }
+
+    /** So a definicao (nome, descricao, esquema) vai para o modelo; executar e com o nosso loop, nunca com o Spring AI. */
+    private record SoDefinicao(Ferramenta ferramenta) implements ToolCallback {
+        @Override
+        public ToolDefinition getToolDefinition() {
+            return ToolDefinition.builder().name(ferramenta.nome()).description(ferramenta.descricao())
+                    .inputSchema(ferramenta.esquemaJson()).build();
+        }
+
+        @Override
+        public String call(String argumentos) {
+            throw new IllegalStateException("Ferramentas nunca sao executadas pelo Spring AI");
+        }
     }
 }

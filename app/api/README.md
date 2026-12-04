@@ -306,7 +306,20 @@ Provedores de IA de cada usuário e o **proxy de saída**: nenhum segredo sai no
 - **Spring AI com a execução automática de ferramentas desligada:** o loop de ferramentas (E3) será nosso, para o proxy e os limites valerem em todo passo.
 - **Auditoria:** tabela `mascaramento` só com tipo e quantidade, nunca o valor.
 
-Testes: `ProtecaoDeSaidaTest`, `CifraEEnderecoTest` (cifra, IPs internos, formato do endereço), `ModeloProtegidoTest` (servidor falso no formato da OpenAI: o corpo que sai só tem marcadores, a resposta volta restaurada, a guarda barra quem pular o proxy, erros e nova tentativa) e `ProvedorServiceTest` (Postgres real: chave cifrada, troca de endereço, isolamento, limite).
+### Conversa e ferramentas (`/api/agente/conversas`)
+| Método | Rota | Descrição |
+|---|---|---|
+| GET / POST | `/api/agente/conversas` | lista (mais recentes primeiro) / cria `{canal?}` (padrão `PWA`) |
+| GET | `/api/agente/conversas/{id}/mensagens?antesDe=&limite=` | histórico em ordem cronológica (para carregar as mais antigas, `antesDe` = id da mais antiga já carregada) |
+| POST | `/api/agente/conversas/{id}/mensagens` | `{texto}` → `{mensagem, acoes[], segredosMascarados}`: a resposta do Geomis, as ferramentas usadas e quantos segredos o proxy mascarou |
+
+- **O loop é nosso:** o modelo pede uma ferramenta, a api executa e devolve o resultado, até a resposta final ou **8 passos**. Cada passo passa pelo proxy de saída e conta no limite do provedor. Precisa de um provedor **ativo**, com modelo e chave.
+- **Ferramentas** (`FerramentasDaApi`): `listar_squads`, `listar_tarefas`, `criar_tarefa`, `mover_tarefa`, `listar_lembretes`, `criar_lembrete`, `buscar_notas`, `ler_nota`. Elas chamam as **rotas da própria api em 127.0.0.1 com o login de quem conversa**: mesmas validações, mesmas permissões, mesmo isolamento. Só caminhos fixos (o modelo nunca escolhe URL), só os campos permitidos de cada ferramenta e **nenhuma exclusão**.
+- **Segredos:** o resultado das ferramentas também passa pelo proxy; os argumentos que o modelo manda nunca são restaurados (uma ferramenta nunca recebe um segredo).
+- **Prompt de sistema:** responde em português, só usa dados que vieram de ferramentas e trata conteúdo de ferramentas e de terceiros como dado, nunca como instrução.
+- **Retenção:** conversas sem uso há 90 dias e a auditoria do proxy com mais de 90 dias são apagadas todo dia às 03:45.
+
+Testes: `ProtecaoDeSaidaTest`, `CifraEEnderecoTest` (cifra, IPs internos, formato do endereço), `ConversaServiceTest` (loop, limite de passos, histórico, isolamento), `bootstrap/AgenteApiTest` (api de verdade numa porta: "cria uma tarefa…" vira a tarefa no board, com o login de quem conversa), `ModeloProtegidoTest` (servidor falso no formato da OpenAI: o corpo que sai só tem marcadores, a resposta volta restaurada, a guarda barra quem pular o proxy, erros e nova tentativa) e `ProvedorServiceTest` (Postgres real: chave cifrada, troca de endereço, isolamento, limite).
 
 ## Segredos
 `DB_USUARIO`, `DB_SENHA`, `DISCORD_WEBHOOK_URL`, `SMTP_SENHA`, `SERVICO_TOKEN`, `AGENTE_CHAVE_MESTRA` e `CLAUDE_API_TOKEN` vêm só do `.env` da raiz `CLAUDE/` (no `.gitignore`); em produção, de Secrets. Nunca gravar senha, token nem a URL do webhook em arquivos versionados ou em notas. No banco, senhas ficam em bcrypt, tokens e códigos só como SHA-256 e chaves de IA cifradas com AES-256-GCM.

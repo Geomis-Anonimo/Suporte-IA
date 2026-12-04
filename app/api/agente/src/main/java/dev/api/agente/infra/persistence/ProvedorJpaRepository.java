@@ -74,4 +74,10 @@ public interface ProvedorJpaRepository extends JpaRepository<ProvedorEntity, Lon
     @Query(nativeQuery = true, value = """
             INSERT INTO mascaramento (usuario_id, tipo, quantidade, quando) VALUES (:usuarioId, :tipo, :quantidade, :quando)""")
     int registrarMascaramento(long usuarioId, String tipo, int quantidade, Instant quando);
+
+    /** Limpeza do sistema (todos os usuarios): auditoria do proxy mais antiga que {@code limite}. */
+    @Modifying
+    @Transactional
+    @Query(nativeQuery = true, value = "DELETE FROM mascaramento WHERE quando < :limite")
+    int apagarMascaramentoAntesDe(Instant limite);
 }

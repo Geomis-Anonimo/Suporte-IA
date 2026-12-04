@@ -29,7 +29,7 @@ class ApiApplicationTest {
         assertThat(tabelas).contains("lembrete", "disparo", "squad", "projeto", "tarefa", "documento", "documento_versao",
                 "anexo", "contato", "usuario", "codigo_verificacao", "escada_tentativas", "ip_bloqueado", "sessao",
                 "aparelho_confiavel", "token_pessoal", "acesso_log", "provedor_ia", "agente_config", "uso_ia",
-                "mascaramento", "flyway_schema_history");
+                "mascaramento", "conversa", "mensagem", "flyway_schema_history");
     }
 
     @Test
@@ -41,7 +41,7 @@ class ApiApplicationTest {
                 "uk_contato_email", "uk_usuario_email", "uk_codigo_desafio", "uk_sessao_token", "uk_aparelho_token",
                 "uk_token_pessoal", "idx_acesso_log_usuario", "idx_tarefa_usuario", "idx_projeto_usuario",
                 "idx_lembrete_usuario", "idx_anexo_usuario", "uk_provedor_nome", "idx_agente_config_provedor",
-                "idx_uso_ia_provedor", "idx_mascaramento_usuario");
+                "idx_uso_ia_provedor", "idx_mascaramento_usuario", "idx_conversa_usuario", "idx_mensagem_conversa");
     }
 
     /** Toda tabela de dados de usuario tem a coluna usuario_id (isolamento por usuario). */

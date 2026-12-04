@@ -64,6 +64,15 @@ public class ProvedorService {
         return repo.ativo();
     }
 
+    /** Provedor ativo pronto para conversar (com modelo e chave), ou erro claro do que falta configurar. */
+    public ProvedorIA ativoParaConversar() {
+        ProvedorIA p = repo.ativo().flatMap(repo::buscarPorId)
+                .orElseThrow(() -> new DadosInvalidosException("Escolha um provedor de IA ativo na tela Conexao"));
+        if (p.modelo() == null) throw new DadosInvalidosException("Escolha o modelo do provedor ativo na tela Conexao");
+        if (!p.temChave()) throw new DadosInvalidosException("Cadastre a chave do provedor ativo na tela Conexao");
+        return p;
+    }
+
     public ProvedorIA criar(DadosProvedor d) {
         var agora = relogio.agora();
         var novo = new ProvedorIA(null, d.tipo(), d.nome(), d.urlBase(), d.modelo(), null, d.limiteChamadasDia(), null, null,
@@ -128,7 +137,8 @@ public class ProvedorService {
             } else {
                 if (p.modelo() == null) throw new DadosInvalidosException("defina o modelo antes de testar");
                 contarChamada(p);
-                modelo.responder(conexao, List.of(new ModeloIA.Mensagem(ModeloIA.Papel.USUARIO, "Responda apenas: ok")), 10);
+                modelo.responder(conexao, List.of(new ModeloIA.Mensagem(ModeloIA.Papel.USUARIO, "Responda apenas: ok")),
+                        List.of(), 10);
                 r = new ResultadoTeste(true, "Conectado", null, null);
             }
         } catch (ErroDoProvedorException e) {

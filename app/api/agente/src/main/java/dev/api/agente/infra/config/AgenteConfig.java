@@ -1,6 +1,17 @@
 package dev.api.agente.infra.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.api.agente.core.application.ConversaService;
 import dev.api.agente.core.application.ModeloIAProtegido;
+import dev.api.agente.core.application.port.ConversaRepository;
+import dev.api.agente.core.application.port.ExecutorDeFerramentas;
+import dev.api.agente.infra.ferramentas.FerramentasDaApi;
+import dev.api.agente.infra.persistence.ConversaJpaRepository;
+import dev.api.agente.infra.persistence.JpaConversaRepository;
+import dev.api.agente.infra.persistence.MensagemJpaRepository;
+import dev.api.agente.infra.jobs.LimpezaAgenteJob;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.env.Environment;
 import dev.api.agente.core.application.ProvedorService;
 import dev.api.agente.core.application.SegredosDoUsuario;
 import dev.api.agente.core.application.port.CatalogoDeModelos;
@@ -52,6 +63,30 @@ public class AgenteConfig {
 
     @Bean
     CatalogoDeModelos catalogoDeModelos(SegredosDoUsuario segredos) { return new CatalogoOpenRouter(segredos); }
+
+    @Bean
+    ConversaRepository conversaRepository(ConversaJpaRepository c, MensagemJpaRepository m, UsuarioAtualPort usuario) {
+        return new JpaConversaRepository(c, m, usuario);
+    }
+
+    /** Ferramentas via rotas da propria api; o token de servico (quando exigido) e o mesmo do BFF. */
+    @Bean
+    ExecutorDeFerramentas executorDeFerramentas(ObjectMapper json, Environment ambiente,
+                                                @Value("${acesso.servico-token:}") String servicoToken) {
+        return new FerramentasDaApi(json, ambiente, servicoToken);
+    }
+
+    @Bean
+    ConversaService conversaService(ConversaRepository conversas, ProvedorService provedores, ModeloIA modelo,
+                                    ExecutorDeFerramentas ferramentas, RelogioPort relogio) {
+        return new ConversaService(conversas, provedores, modelo, ferramentas, relogio);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "agente.limpeza.ativa", havingValue = "true", matchIfMissing = true)
+    LimpezaAgenteJob limpezaAgenteJob(ConversaJpaRepository conversas, ProvedorJpaRepository provedores, RelogioPort relogio) {
+        return new LimpezaAgenteJob(conversas, provedores, relogio);
+    }
 
     @Bean
     ProvedorService provedorService(JpaProvedorRepository repo, CifraPort cifra, VerificadorDeEndereco verificador,

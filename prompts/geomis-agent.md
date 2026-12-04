@@ -38,7 +38,7 @@ Entregas, nesta ordem (cada uma funciona sozinha):
 | E0c | Notas de projeto no Postgres, módulo `docs` ([spec](docs-no-banco.md)) | `docs/` vira tabela `documento`, com busca sem acento, histórico e fonte única. **Feita em 04/12, antes da E0b** (backend + importação) |
 | E1 | Provedores de IA + proxy de saída (módulo `agente`) | A chave fica salva cifrada, é testada e os modelos são listados; nenhum segredo sai no conteúdo (§8.1). **Feita em 04/12** (backend; o "Entrar com OpenRouter" por OAuth PKCE e o provedor compartilhado do admin ficam para a E2, junto com as telas) |
 | E2 | **PWA em Next.js + BFF** (§9, §9.1, §9.4): login, Usuários, Conexão, Conversa, Tarefas, Lembretes e Notas | Usar tudo pelo navegador ou instalado no celular, com login |
-| E3 | Ferramentas do agente (tarefas, lembretes, `docs/`) | "Cria uma tarefa pra…" funciona na conversa |
+| E3 | Ferramentas do agente (tarefas, lembretes, `docs/`) | "Cria uma tarefa pra…" funciona na conversa. **Feita em 04/12** (backend: conversas, loop de até 8 passos, 8 ferramentas via rotas da api com o login de quem conversa; a tela Conversa e o streaming vêm na E2) |
 | E4 | Canal **Discord** (bot) | Conversar e responder aos avisos pelo Discord |
 | E5 | Canal **WhatsApp** (Evolution) + tela Canais | Conectar por QR na PWA, monitorar mensagens e receber o alerta de "importante" no grupo do Geomis |
 | E6 | **Notificações push** (FCM, §9.2) | Alertas e lembretes chegando como notificação no celular |
