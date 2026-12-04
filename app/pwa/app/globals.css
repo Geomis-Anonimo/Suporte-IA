@@ -1,0 +1,136 @@
+/* Estilo base do Geomis: sem biblioteca, celular primeiro, tema claro/escuro pelo sistema. */
+:root {
+  --fundo: #f5f7fb;
+  --superficie: #ffffff;
+  --borda: #dde3ee;
+  --texto: #1b2333;
+  --texto-fraco: #5d6b85;
+  --destaque: #3b6fd8;
+  --destaque-texto: #ffffff;
+  --perigo: #c2413b;
+  --ok: #2f8a4f;
+  --raio: 10px;
+  --sombra: 0 1px 3px rgba(20, 30, 50, 0.08);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #12161f;
+    --superficie: #1b2130;
+    --borda: #2c3547;
+    --texto: #e3e8f2;
+    --texto-fraco: #95a1b8;
+    --destaque: #7aa2f7;
+    --destaque-texto: #10141c;
+    --perigo: #ef7a73;
+    --ok: #6cc48c;
+    --sombra: none;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+a { color: var(--destaque); }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+
+input, textarea, select {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+
+input:focus, textarea:focus, select:focus, button:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 1px;
+}
+
+button {
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  cursor: pointer;
+}
+
+button.principal { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
+button.perigo { color: var(--perigo); }
+button:disabled { opacity: 0.6; cursor: default; }
+
+label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.9rem; color: var(--texto-fraco); }
+
+.cartao {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  padding: 1rem;
+}
+
+.erro { color: var(--perigo); font-size: 0.9rem; }
+.aviso { color: var(--texto-fraco); font-size: 0.9rem; }
+
+/* ---- telas de entrada (login, codigo, primeiro acesso) */
+.entrada { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; }
+.entrada .cartao { width: min(100%, 380px); }
+.entrada h1 { font-size: 1.3rem; margin: 0 0 0.5rem; }
+.entrada form button { width: 100%; margin-top: 1rem; }
+.linha { display: flex; gap: 0.5rem; align-items: center; }
+.linha input[type="checkbox"] { width: auto; }
+
+/* ---- casca do app: menu lateral no computador, barra inferior no celular */
+.casca { display: grid; grid-template-columns: 220px 1fr; min-height: 100dvh; }
+.menu { border-right: 1px solid var(--borda); background: var(--superficie); padding: 1rem 0.5rem; }
+.menu strong { display: block; padding: 0 0.75rem 1rem; }
+.menu a { display: block; padding: 0.5rem 0.75rem; border-radius: var(--raio); color: var(--texto); text-decoration: none; }
+.menu a[aria-current="page"] { background: var(--fundo); color: var(--destaque); font-weight: 600; }
+.menu form button { margin: 1rem 0.75rem 0; width: calc(100% - 1.5rem); }
+.conteudo { padding: 1rem; min-width: 0; }
+
+@media (max-width: 720px) {
+  .casca { grid-template-columns: 1fr; padding-bottom: 4rem; }
+  .menu {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+    display: flex; overflow-x: auto; gap: 0.25rem; padding: 0.4rem;
+    border-right: none; border-top: 1px solid var(--borda);
+  }
+  .menu strong, .menu form { display: none; }
+  .menu a { white-space: nowrap; font-size: 0.9rem; }
+}
+
+/* ---- conversa */
+.conversa { display: grid; grid-template-columns: 240px 1fr; gap: 1rem; height: calc(100dvh - 2rem); }
+.conversas { overflow-y: auto; }
+.conversas a { display: block; padding: 0.5rem; border-radius: var(--raio); text-decoration: none; color: var(--texto); }
+.conversas a[aria-current="true"] { background: var(--superficie); color: var(--destaque); }
+.chat { display: flex; flex-direction: column; min-height: 0; }
+.mensagens { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; padding-bottom: 1rem; }
+.balao { max-width: 80ch; padding: 0.6rem 0.9rem; border-radius: var(--raio); white-space: pre-wrap; overflow-wrap: anywhere; }
+.balao.usuario { align-self: flex-end; background: var(--destaque); color: var(--destaque-texto); }
+.balao.assistente { align-self: flex-start; background: var(--superficie); border: 1px solid var(--borda); }
+.acoes { font-size: 0.85rem; color: var(--texto-fraco); }
+.acoes summary { cursor: pointer; }
+.envio { display: flex; gap: 0.5rem; }
+.envio textarea { resize: vertical; min-height: 2.8rem; max-height: 12rem; }
+
+@media (max-width: 720px) {
+  .conversa { grid-template-columns: 1fr; height: auto; }
+  .conversas { max-height: 30vh; }
+  .chat { height: calc(100dvh - 10rem); }
+}
+
+/* utilitarios (no lugar de style="" inline, que o CSP bloqueia) */
+.largo { width: 100%; }
+label.em-linha { margin: 0; }

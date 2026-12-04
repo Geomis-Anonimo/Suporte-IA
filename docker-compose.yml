@@ -51,5 +51,22 @@ services:
       # Cifra as chaves de IA no banco. Sem ela o agente fica desligado (503).
       AGENTE_CHAVE_MESTRA: ${AGENTE_CHAVE_MESTRA:-}
 
+  # PWA (Next.js) com BFF: o unico que o navegador acessa. Chama a api pela rede interna do compose.
+  pwa:
+    build: ./app/pwa
+    container_name: pwa
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:3000:3000"          # so a propria maquina (para o celular, use o Cloudflare Tunnel)
+    environment:
+      TZ: America/Sao_Paulo
+      API_URL: http://api:8080
+      SERVICO_TOKEN: ${SERVICO_TOKEN:-}
+      # Cabecalho com o IP real do cliente, escrito pelo proxy da frente ("cf-connecting-ip" no Cloudflare Tunnel,
+      # "x-forwarded-for" no Ingress). Vazio = nao confia em cabecalho nenhum.
+      CABECALHO_IP: ${CABECALHO_IP:-}
+
 volumes:
   postgres-dados:

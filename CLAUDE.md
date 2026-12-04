@@ -28,7 +28,8 @@ CLAUDE/
 ├── docker-compose.yml             # serviços (postgres, api); .env.example -> .env
 ├── app/                           # todo o código
 │   ├── api/                       # API Spring Boot + PostgreSQL (Flyway/JPA), multi-módulo (shared, lembretes, tarefas, docs), ver README
-│   └── interface-grafica/         # app desktop JavaFX (Lembretes, Tarefas); será substituído pela PWA do Geomis
+│   ├── pwa/                       # a interface (PWA em Next.js com BFF), ver README
+│   └── interface-grafica/         # app desktop JavaFX antigo (sem login; parou de funcionar com a api atual), a remover
 └── prompts/                       # prompts/especificações aprovados antes de desenvolver
 ```
 
