@@ -7,22 +7,28 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Toda consulta recebe o usuario: nenhuma le ou altera projeto de outro. */
 public interface ProjetoJpaRepository extends JpaRepository<ProjetoEntity, Long> {
 
-    Optional<ProjetoEntity> findBySquadIdAndSlug(long squadId, String slug);
+    Optional<ProjetoEntity> findByIdAndUsuarioId(long id, long usuarioId);
 
-    /** @param squadId null = todos os squads. Nome sem diferenciar maiusculas (antes: COLLATE NOCASE). */
+    boolean existsByIdAndUsuarioId(long id, long usuarioId);
+
+    Optional<ProjetoEntity> findByUsuarioIdAndSquadIdAndSlug(long usuarioId, long squadId, String slug);
+
+    /** @param squadId null = todos os squads do usuario. Nome sem diferenciar maiusculas. */
     @Query("""
             select p from ProjetoEntity p
-            where (:squadId is null or p.squadId = :squadId)
+            where p.usuarioId = :usuarioId
+              and (:squadId is null or p.squadId = :squadId)
               and (:incluirArquivados = true or p.arquivado = false)
             order by lower(p.nome), p.id""")
-    List<ProjetoEntity> listar(Long squadId, boolean incluirArquivados);
+    List<ProjetoEntity> listar(long usuarioId, Long squadId, boolean incluirArquivados);
 
-    long countBySquadId(long squadId);
+    long countByUsuarioIdAndSquadId(long usuarioId, long squadId);
 
     @Modifying
     @Transactional
-    @Query("delete from ProjetoEntity p where p.id = :id")
-    int apagar(long id);
+    @Query("delete from ProjetoEntity p where p.id = :id and p.usuarioId = :usuarioId")
+    int apagar(long id, long usuarioId);
 }

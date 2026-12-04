@@ -8,13 +8,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * Sobe a aplicacao inteira num Postgres real: confere que os modulos se ligam, que o Flyway aplicou as
  * migracoes de todos os modulos (o Hibernate valida as entidades contra elas) e as regras de indice.
  */
-@SpringBootTest(properties = "lembretes.job.intervalo-ms=3600000")
-@Import(PostgresDeTeste.class)
+@SpringBootTest
+@ActiveProfiles("teste")
+@Import(ApiDeTeste.class)
 class ApiApplicationTest {
 
     @Autowired
@@ -25,7 +27,8 @@ class ApiApplicationTest {
         List<String> tabelas = jdbc.queryForList(
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'", String.class);
         assertThat(tabelas).contains("lembrete", "disparo", "squad", "projeto", "tarefa", "documento", "documento_versao",
-                "anexo", "contato", "flyway_schema_history");
+                "anexo", "contato", "usuario", "codigo_verificacao", "escada_tentativas", "ip_bloqueado", "sessao",
+                "aparelho_confiavel", "token_pessoal", "acesso_log", "flyway_schema_history");
     }
 
     @Test
@@ -34,7 +37,18 @@ class ApiApplicationTest {
         assertThat(indices).contains("idx_lembrete_disparo", "uk_disparo_ocorrencia", "uk_squad_slug", "uk_projeto_slug",
                 "idx_tarefa_coluna", "idx_tarefa_projeto", "idx_tarefa_concluidas", "idx_documento_busca", "uk_documento_caminho",
                 "idx_documento_squad", "idx_documento_tipo", "idx_documento_tags", "uk_documento_versao", "uk_anexo_nome",
-                "uk_contato_email");
+                "uk_contato_email", "uk_usuario_email", "uk_codigo_desafio", "uk_sessao_token", "uk_aparelho_token",
+                "uk_token_pessoal", "idx_acesso_log_usuario", "idx_tarefa_usuario", "idx_projeto_usuario",
+                "idx_lembrete_usuario", "idx_anexo_usuario");
+    }
+
+    /** Toda tabela de dados de usuario tem a coluna usuario_id (isolamento por usuario). */
+    @Test
+    void tabelasDeDadosTemDono() {
+        List<String> comDono = jdbc.queryForList(
+                "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'usuario_id'",
+                String.class);
+        assertThat(comDono).contains("squad", "projeto", "tarefa", "lembrete", "documento", "anexo", "contato");
     }
 
     /** Regra do banco: toda chave estrangeira tem um indice que comeca pelas colunas dela. */

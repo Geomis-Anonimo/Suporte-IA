@@ -36,5 +36,8 @@ public class BeansDeTeste {
     DetectorDeSegredos detectorDeSegredos() { return new DetectorDeSegredos(); }
 
     @Bean
+    UsuarioDeTeste usuarioDeTeste() { return new UsuarioDeTeste(); }
+
+    @Bean
     ObjectMapper objectMapper() { return new ObjectMapper(); }
 }

@@ -1,8 +1,11 @@
 package dev.api.lembretes.infra.persistence;
 
+import dev.api.lembretes.core.application.LembreteNaoEncontradoException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.api.lembretes.PostgresDeTeste;
+import dev.api.lembretes.UsuarioDeTeste;
 import dev.api.lembretes.core.domain.Lembrete;
 import dev.api.lembretes.core.domain.Participante;
 import dev.api.lembretes.core.domain.Recorrencia;
@@ -38,13 +41,14 @@ class JpaLembreteRepositoryTest {
     @Autowired
     DisparoJpaRepository disparoJpa;
 
+    private final UsuarioDeTeste usuario = new UsuarioDeTeste();
     private JpaLembreteRepository lembretes;
     private JpaDisparoRepository disparos;
 
     @BeforeEach
     void preparar() {
         jdbc.execute("TRUNCATE disparo, lembrete RESTART IDENTITY CASCADE");
-        lembretes = new JpaLembreteRepository(lembreteJpa);
+        lembretes = new JpaLembreteRepository(lembreteJpa, usuario);
         disparos = new JpaDisparoRepository(disparoJpa);
     }
 
@@ -116,5 +120,24 @@ class JpaLembreteRepositoryTest {
         assertThat(lembretes.remover(l.id())).isTrue();
         assertThat(lembretes.remover(l.id())).isFalse();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM disparo", Long.class)).isZero();
+    }
+
+    /** Isolamento: o usuario 2 nao enxerga nem apaga lembrete do 1; o agendador (sistema) ve todos. */
+    @Test
+    void outroUsuarioNaoVeOLembreteMasOAgendadorVe() {
+        Instant limite = Instant.parse("2026-11-20T12:00:00Z");
+        Lembrete doUm = lembretes.salvar(novo("do 1", new Recorrencia.Diaria(LocalTime.NOON), limite, true));
+        usuario.trocarPara(2);
+
+        assertThat(lembretes.buscarPorId(doUm.id())).isEmpty();
+        assertThat(lembretes.listar(null)).isEmpty();
+        assertThat(lembretes.remover(doUm.id())).isFalse();
+        assertThatThrownBy(() -> lembretes.salvar(new Lembrete(doUm.id(), "sequestro", null, null, doUm.recorrencia(), 0,
+                null, List.of(), null, true, CRIADO))).isInstanceOf(LembreteNaoEncontradoException.class);
+
+        assertThat(lembretes.buscarComDisparoAte(limite)).extracting(Lembrete::titulo).containsExactly("do 1");
+        lembretes.atualizarAgenda(doUm.comOcorrencia(null, false));
+        usuario.trocarPara(1);
+        assertThat(lembretes.buscarPorId(doUm.id()).orElseThrow().ativo()).isFalse();
     }
 }

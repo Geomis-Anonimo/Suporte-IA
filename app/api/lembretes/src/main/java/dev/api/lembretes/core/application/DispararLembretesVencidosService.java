@@ -69,6 +69,6 @@ public class DispararLembretesVencidosService {
     private void avancar(Lembrete l, Instant agora) {
         Instant ref = l.proximaOcorrencia().isAfter(agora) ? l.proximaOcorrencia() : agora;
         var proxima = l.recorrencia().apos(ref, relogio.fuso());
-        repo.salvar(proxima.map(p -> l.comOcorrencia(p, true)).orElseGet(() -> l.comOcorrencia(null, false)));
+        repo.atualizarAgenda(proxima.map(p -> l.comOcorrencia(p, true)).orElseGet(() -> l.comOcorrencia(null, false)));
     }
 }

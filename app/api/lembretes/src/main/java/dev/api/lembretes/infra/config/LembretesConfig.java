@@ -16,6 +16,7 @@ import dev.api.lembretes.infra.persistence.JpaLembreteRepository;
 import dev.api.lembretes.infra.persistence.LembreteJpaRepository;
 import dev.api.shared.core.port.NotificadorPort;
 import dev.api.shared.core.port.RelogioPort;
+import dev.api.shared.core.port.UsuarioAtualPort;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -32,7 +33,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class LembretesConfig {
 
     @Bean
-    LembreteRepository lembreteRepository(LembreteJpaRepository jpa) { return new JpaLembreteRepository(jpa); }
+    LembreteRepository lembreteRepository(LembreteJpaRepository jpa, UsuarioAtualPort usuario) {
+        return new JpaLembreteRepository(jpa, usuario);
+    }
 
     @Bean
     DisparoRepository disparoRepository(DisparoJpaRepository jpa) { return new JpaDisparoRepository(jpa); }

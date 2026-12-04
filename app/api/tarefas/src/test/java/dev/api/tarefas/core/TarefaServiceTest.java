@@ -19,6 +19,7 @@ import dev.api.tarefas.core.application.TarefaService;
 import dev.api.tarefas.core.domain.Prioridade;
 import dev.api.tarefas.core.domain.StatusTarefa;
 import dev.api.tarefas.PostgresDeTeste;
+import dev.api.tarefas.UsuarioDeTeste;
 import dev.api.tarefas.infra.persistence.JpaProjetoRepository;
 import dev.api.tarefas.infra.persistence.JpaSquadRepository;
 import dev.api.tarefas.infra.persistence.JpaTarefaRepository;
@@ -56,6 +57,7 @@ class TarefaServiceTest {
     @Autowired
     TarefaJpaRepository tarefaJpa;
 
+    private final UsuarioDeTeste usuario = new UsuarioDeTeste();
     private Instant agora = Instant.parse("2026-11-16T12:00:00Z");
     private SquadService squads;
     private ProjetoService projetos;
@@ -67,9 +69,9 @@ class TarefaServiceTest {
     @BeforeEach
     void preparar() {
         jdbc.execute("TRUNCATE tarefa, projeto, squad RESTART IDENTITY CASCADE");
-        var rs = new JpaSquadRepository(squadJpa);
-        var rp = new JpaProjetoRepository(projetoJpa);
-        var rt = new JpaTarefaRepository(tarefaJpa);
+        var rs = new JpaSquadRepository(squadJpa, usuario);
+        var rp = new JpaProjetoRepository(projetoJpa, usuario);
+        var rt = new JpaTarefaRepository(tarefaJpa, usuario);
         RelogioPort relogio = new RelogioPort() {
             public Instant agora() { return agora; }
             public ZoneId fuso() { return ZoneId.of("America/Sao_Paulo"); }
@@ -215,5 +217,27 @@ class TarefaServiceTest {
         assertThat(visao.contagem()).containsEntry(StatusTarefa.A_FAZER, 1L).containsEntry(StatusTarefa.BLOQUEADO, 1L)
                 .containsEntry(StatusTarefa.FEITO, 0L);
         assertThat(projetos.listar(guardian, false).get(0).contagem()).containsEntry(StatusTarefa.A_FAZER, 1L);
+    }
+
+    /** Isolamento: o usuario 2 nao enxerga nem altera nada do usuario 1 (recebe "nao encontrado"). */
+    @Test
+    void outroUsuarioNaoVeNemAlteraOsDadosDoPrimeiro() {
+        long t = nova("Do usuario 1");
+        usuario.trocarPara(2);
+
+        assertThat(squads.listar(true)).isEmpty();
+        assertThat(tarefas.listar(new FiltroTarefas(null, null, null, null, null, null, null))).isEmpty();
+        assertThatThrownBy(() -> tarefas.obter(t)).isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThatThrownBy(() -> tarefas.remover(t)).isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThatThrownBy(() -> squads.remover(guardian)).isInstanceOf(RecursoNaoEncontradoException.class);
+        // squad de outro usuario "nao existe" (nada revela que existe)
+        assertThatThrownBy(() -> tarefas.criar(new TarefaDados(guardian, null, "invasao", null, null, null, null, null, null)))
+                .isInstanceOf(DadosInvalidosException.class).hasMessageContaining("nao existe");
+        // o mesmo slug pode existir para outro usuario
+        squads.criar(new SquadDados("guardian", "Guardian do usuario 2", null, false));
+
+        usuario.trocarPara(1);
+        assertThat(tarefas.obter(t).tarefa().titulo()).isEqualTo("Do usuario 1");
+        assertThat(squads.listar(true)).hasSize(2);
     }
 }

@@ -1,5 +1,7 @@
 package dev.api.docs.core;
 
+import dev.api.docs.UsuarioDeTeste;
+import dev.api.shared.core.RecursoNaoEncontradoException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -40,6 +42,8 @@ class DocumentoServiceTest {
     AnexoService anexos;
     @Autowired
     BeansDeTeste.RelogioDeTeste relogio;
+    @Autowired
+    UsuarioDeTeste usuarioDeTeste;
 
     @BeforeEach
     void limpar() {
@@ -165,5 +169,28 @@ class DocumentoServiceTest {
 
         jdbc.update("DELETE FROM documento WHERE id = ?", d.id());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM anexo", Long.class)).isZero();
+    }
+
+    /** Isolamento: o usuario 2 nao busca, le, edita nem baixa nada do usuario 1. */
+    @Test
+    void outroUsuarioNaoVeNotasNemAnexosDoPrimeiro() {
+        Documento d = nova("guardian/projects/mp/README.md", "# Mercado Pago");
+        var anexo = anexos.anexar(d.id(), "a.txt", "conteudo".getBytes(StandardCharsets.UTF_8));
+        usuarioDeTeste.trocarPara(2);
+        try {
+            assertThat(buscar("mercado")).isEmpty();
+            assertThat(notas.arvore()).isEmpty();
+            assertThatThrownBy(() -> notas.obter(d.id())).isInstanceOf(RecursoNaoEncontradoException.class);
+            assertThatThrownBy(() -> notas.atualizar(d.id(), new EdicaoNota(null, "# x", null, 1)))
+                    .isInstanceOf(RecursoNaoEncontradoException.class);
+            assertThatThrownBy(() -> anexos.baixar(anexo.id())).isInstanceOf(RecursoNaoEncontradoException.class);
+            assertThatThrownBy(() -> anexos.anexar(d.id(), "b.txt", "x".getBytes(StandardCharsets.UTF_8)))
+                    .isInstanceOf(RecursoNaoEncontradoException.class);
+            // o mesmo caminho pode existir para outro usuario
+            assertThat(nova("guardian/projects/mp/README.md", "# Do usuario 2").id()).isNotEqualTo(d.id());
+        } finally {
+            usuarioDeTeste.trocarPara(1);
+        }
+        assertThat(notas.obter(d.id()).titulo()).isEqualTo("Mercado Pago");
     }
 }

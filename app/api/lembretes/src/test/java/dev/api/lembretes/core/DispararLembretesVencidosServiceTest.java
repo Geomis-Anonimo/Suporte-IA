@@ -50,6 +50,7 @@ class DispararLembretesVencidosServiceTest {
                 return banco.stream().filter(l -> l.ativo() && l.proximoDisparo() != null
                         && !l.proximoDisparo().isAfter(limite)).toList();
             }
+            public void atualizarAgenda(Lembrete l) { salvar(l); }
             public boolean remover(long id) { return banco.removeIf(x -> x.id() == id); }
         };
         DisparoRepository disparos = (id, oc, em, st, det) -> status.add(st);

@@ -1,6 +1,7 @@
 package dev.api.tarefas.infra.config;
 
 import dev.api.shared.core.port.RelogioPort;
+import dev.api.shared.core.port.UsuarioAtualPort;
 import dev.api.tarefas.core.application.ProjetoService;
 import dev.api.tarefas.core.application.SquadService;
 import dev.api.tarefas.core.application.TarefaService;
@@ -16,18 +17,21 @@ import dev.api.tarefas.infra.persistence.TarefaJpaRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Modulo tarefas: liga as portas do core aos adaptadores. RelogioPort vem do modulo shared. */
+/**
+ * Modulo tarefas: liga as portas do core aos adaptadores. RelogioPort vem do modulo shared; UsuarioAtualPort (quem
+ * esta logado, para isolar os dados por usuario) vem do modulo acesso.
+ */
 @Configuration
 public class TarefasConfig {
 
     @Bean
-    SquadRepository squadRepository(SquadJpaRepository jpa) { return new JpaSquadRepository(jpa); }
+    SquadRepository squadRepository(SquadJpaRepository jpa, UsuarioAtualPort u) { return new JpaSquadRepository(jpa, u); }
 
     @Bean
-    ProjetoRepository projetoRepository(ProjetoJpaRepository jpa) { return new JpaProjetoRepository(jpa); }
+    ProjetoRepository projetoRepository(ProjetoJpaRepository jpa, UsuarioAtualPort u) { return new JpaProjetoRepository(jpa, u); }
 
     @Bean
-    TarefaRepository tarefaRepository(TarefaJpaRepository jpa) { return new JpaTarefaRepository(jpa); }
+    TarefaRepository tarefaRepository(TarefaJpaRepository jpa, UsuarioAtualPort u) { return new JpaTarefaRepository(jpa, u); }
 
     @Bean
     SquadService squadService(SquadRepository s, ProjetoRepository p, TarefaRepository t) { return new SquadService(s, p, t); }

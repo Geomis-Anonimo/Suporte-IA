@@ -29,6 +29,9 @@ class LembreteEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Dono (vem sempre do usuario da sessao, nunca da requisicao). */
+    @Column(name = "usuario_id")
+    private long usuarioId;
     private String titulo;
     private String descricao;
     private String mensagem;
@@ -63,9 +66,10 @@ class LembreteEntity {
 
     protected LembreteEntity() { }
 
-    static LembreteEntity de(Lembrete l) {
+    static LembreteEntity de(Lembrete l, long usuarioId) {
         LembreteEntity e = new LembreteEntity();
         e.id = l.id();
+        e.usuarioId = usuarioId;
         e.titulo = l.titulo();
         e.descricao = l.descricao();
         e.mensagem = l.mensagem();

@@ -7,21 +7,26 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Toda consulta recebe o usuario: nenhuma le ou altera squad de outro. */
 public interface SquadJpaRepository extends JpaRepository<SquadEntity, Long> {
 
-    Optional<SquadEntity> findBySlug(String slug);
+    Optional<SquadEntity> findByIdAndUsuarioId(long id, long usuarioId);
+
+    boolean existsByIdAndUsuarioId(long id, long usuarioId);
+
+    Optional<SquadEntity> findByUsuarioIdAndSlug(long usuarioId, String slug);
 
     @Query("""
             select s from SquadEntity s
-            where :incluirArquivados = true or s.arquivado = false
+            where s.usuarioId = :usuarioId and (:incluirArquivados = true or s.arquivado = false)
             order by s.ordem, s.nome""")
-    List<SquadEntity> listar(boolean incluirArquivados);
+    List<SquadEntity> listar(long usuarioId, boolean incluirArquivados);
 
-    @Query("select coalesce(max(s.ordem), 0) + 1 from SquadEntity s")
-    int proximaOrdem();
+    @Query("select coalesce(max(s.ordem), 0) + 1 from SquadEntity s where s.usuarioId = :usuarioId")
+    int proximaOrdem(long usuarioId);
 
     @Modifying
     @Transactional
-    @Query("delete from SquadEntity s where s.id = :id")
-    int apagar(long id);
+    @Query("delete from SquadEntity s where s.id = :id and s.usuarioId = :usuarioId")
+    int apagar(long id, long usuarioId);
 }

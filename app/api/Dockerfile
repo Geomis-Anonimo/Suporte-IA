@@ -7,11 +7,13 @@ COPY shared/pom.xml shared/
 COPY lembretes/pom.xml lembretes/
 COPY tarefas/pom.xml tarefas/
 COPY docs/pom.xml docs/
+COPY acesso/pom.xml acesso/
 COPY bootstrap/pom.xml bootstrap/
 COPY shared/src shared/src
 COPY lembretes/src lembretes/src
 COPY tarefas/src tarefas/src
 COPY docs/src docs/src
+COPY acesso/src acesso/src
 COPY bootstrap/src bootstrap/src
 # cache do ~/.m2 entre builds (BuildKit)
 RUN --mount=type=cache,target=/root/.m2 mvn -q -B -DskipTests package

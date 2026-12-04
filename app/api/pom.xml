@@ -16,6 +16,7 @@
       lembretes  -> dominio de lembretes (depende so de shared)
       tarefas    -> board de tarefas: squads, projetos, tarefas (depende so de shared)
       docs       -> notas de projeto, anexos e contatos (depende so de shared)
+      acesso     -> usuarios, login, sessoes, tokens pessoais, admin e a seguranca HTTP (depende so de shared)
       bootstrap  -> Spring Boot que junta os modulos e gera o jar executavel
     Banco: PostgreSQL. Cada modulo traz as proprias migracoes Flyway em src/main/resources/db/migration/.
     Modulo novo: criar a pasta, declarar em <modules> e como dependencia do bootstrap.
@@ -31,6 +32,7 @@
     <module>lembretes</module>
     <module>tarefas</module>
     <module>docs</module>
+    <module>acesso</module>
     <module>bootstrap</module>
   </modules>
 
@@ -53,6 +55,11 @@
       <dependency>
         <groupId>dev.api</groupId>
         <artifactId>api-docs</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.api</groupId>
+        <artifactId>api-acesso</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

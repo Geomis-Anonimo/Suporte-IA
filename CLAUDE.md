@@ -10,6 +10,16 @@ Os dados pessoais **não ficam neste arquivo**. Em toda conversa, leia o [`init.
 
 **Se `init.json` não existir** (repositório recém-clonado): copie `init.example.json` para `init.json`, peça ao usuário para preencher os campos (ou preencha com as respostas dele) e só então continue. Nunca commitar `init.json`, `.env` nem exportações de notas.
 
+## Acesso à API (token pessoal)
+Toda rota da `api` exige login. O Claude usa um **token pessoal** (conta do usuário, 90 dias, revogável), guardado no `.env` da raiz como `CLAUDE_API_TOKEN`. **Nunca exibir, copiar para notas, tarefas, commits ou logs.**
+```bash
+TOKEN=$(grep -m1 '^CLAUDE_API_TOKEN=' .env | cut -d= -f2-)
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/tarefas
+```
+- **401:** token vencido ou revogado. Avisar o usuário e sugerir `bash app/api/scripts/criar-token.sh` (cria outro e grava no `.env` sem exibir).
+- **403** em `/api/admin/**`, trocar senha, criar token e excluir conta: essas ações exigem login com senha (PWA), não token pessoal.
+- Cada usuário só enxerga os próprios dados; o token é da conta do usuário dono desta base.
+
 ## Estrutura
 ```
 CLAUDE/

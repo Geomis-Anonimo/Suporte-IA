@@ -1,6 +1,6 @@
 # api
 
-API da base CLAUDE, organizada como **monolito modular**: cada domínio é um módulo Maven independente, e todos rodam juntos num único Spring Boot, num único container e num único banco **PostgreSQL**. Módulos de domínio: **lembretes**, **tarefas** (board estilo Azure, [seção abaixo](#módulo-tarefas)) e **docs** (notas de projeto, anexos e contatos, [seção abaixo](#módulo-docs)). No módulo **lembretes**, você pede ao Claude para anotar uma reunião ou rotina, a API registra e **avisa no Discord** no horário combinado, com um texto em linguagem natural, os participantes e o `.md` de contexto. Spring Boot 3.5, PostgreSQL + Flyway + Spring Data JPA, arquitetura hexagonal em cada módulo, roda em Docker (não precisa de Java instalado).
+API da base CLAUDE, organizada como **monolito modular**: cada domínio é um módulo Maven independente, e todos rodam juntos num único Spring Boot, num único container e num único banco **PostgreSQL**. Módulos de domínio: **lembretes**, **tarefas** (board estilo Azure, [seção abaixo](#módulo-tarefas)), **docs** (notas de projeto, anexos e contatos, [seção abaixo](#módulo-docs)) e **acesso** (login, contas e a segurança HTTP, [seção abaixo](#módulo-acesso)). **Toda rota exige login, e cada usuário só enxerga os próprios dados.** No módulo **lembretes**, você pede ao Claude para anotar uma reunião ou rotina, a API registra e **avisa no Discord** no horário combinado, com um texto em linguagem natural, os participantes e o `.md` de contexto. Spring Boot 3.5, PostgreSQL + Flyway + Spring Data JPA, arquitetura hexagonal em cada módulo, roda em Docker (não precisa de Java instalado).
 
 Decisões do refinamento original (quando ainda era só `lembretes-api`): [REFINAMENTO.md](REFINAMENTO.md).
 
@@ -20,13 +20,17 @@ app/api/
                    #   resources/db/migration/V202612031010__tarefas_inicial.sql   -> squad, projeto, tarefa
   docs/            # api-docs: notas de projeto (rotas /api/docs, /api/anexos, /api/contatos)
                    #   resources/db/migration/V202612041000__docs_inicial.sql      -> documento, documento_versao, anexo, contato
+  acesso/          # api-acesso: usuarios, login, sessoes, tokens pessoais, admin (rotas /api/acesso, /api/conta, /api/admin)
+                   #   e a seguranca HTTP de toda a api (Spring Security); implementa o UsuarioAtualPort do shared
   bootstrap/       # api-bootstrap: ApiApplication + application.properties; gera o api.jar
+  scripts/         # criar-token.sh: token pessoal do Claude Code, gravado no .env sem exibir
   data/api.db      # SQLite antigo (antes de 04/12/2026), só como backup; pode ser apagado (não versionado)
 ```
 Regras dos módulos:
 - **Um módulo de domínio depende só de `shared`, nunca de outro domínio.** O Maven garante isso: um módulo não enxerga as classes de outro sem declarar a dependência no `pom.xml`.
 - **Cada módulo é dono das próprias tabelas.** As migrações Flyway ficam em `src/main/resources/db/migration/` do módulo e são aplicadas na subida (o Flyway acha as de todos os módulos no classpath). Detalhes em [Banco](#banco-postgresql).
 - **Cada módulo tem o próprio `@Configuration`** em `infra/config/`. O `bootstrap` encontra todos pelo component scan a partir de `dev.api`.
+- **Isolamento por usuário:** toda tabela de dados tem `usuario_id`, e os adaptadores de persistência filtram **toda** consulta pelo usuário da sessão (`UsuarioAtualPort`, do `shared`; quem o implementa é o `acesso`). O dono nunca vem de um campo da requisição; recurso de outro usuário responde 404. Sem usuário autenticado, o adaptador falha em vez de devolver dados. A exceção explícita é o agendador de lembretes (processo do sistema), que usa dois métodos globais e documentados.
 - **Propriedades:** as comuns usam o prefixo `api.*` (`api.fuso`, `api.discord.webhook-url`) e as de cada módulo usam o nome dele (`lembretes.*`).
 
 ### Como criar um módulo novo (ex.: `tarefas`)
@@ -37,9 +41,11 @@ Regras dos módulos:
 
 ## Como subir
 O `docker-compose.yml` fica na **raiz `CLAUDE/`** e é compartilhado: serviços novos entram nele como novos `services:`.
-1. Na raiz `CLAUDE/`, copie `.env.example` para `.env` e preencha `DB_USUARIO`, `DB_SENHA` (longa e aleatória: `openssl rand -hex 32`) e `DISCORD_WEBHOOK_URL`.
-2. Na raiz `CLAUDE/`, rode `docker compose up -d --build`. Sobe o `postgres` e, quando ele estiver saudável, a `api`.
+1. Na raiz `CLAUDE/`, copie `.env.example` para `.env` e preencha `DB_USUARIO`, `DB_SENHA` (longa e aleatória: `openssl rand -hex 32`), `DISCORD_WEBHOOK_URL`, `ACESSO_EMAIL_INICIAL`/`ACESSO_NOME_INICIAL` (sua conta ADMIN) e, para receber os códigos de login, `SMTP_*` (Gmail com senha de app).
+2. Na raiz `CLAUDE/`, rode `docker compose up -d --build`. Sobe o `postgres` e, quando ele estiver saudável, a `api`. Na primeira subida a api cria a conta ADMIN (id 1) **sem senha**.
 3. A API fica em `http://127.0.0.1:8080` (só acessível na própria máquina). Logs: `docker logs -f api`.
+4. **Acesso do Claude Code:** `bash app/api/scripts/criar-token.sh` cria um token pessoal da sua conta e grava em `CLAUDE_API_TOKEN` no `.env`, sem exibir.
+5. **Sua senha:** com o SMTP configurado, faça o primeiro acesso (`POST /api/acesso/primeiro-acesso` e `POST /api/acesso/definir-senha`; na PWA, a tela "Primeiro acesso").
 
 - **Banco:** PostgreSQL ([seção abaixo](#banco-postgresql)). Local é só para desenvolvimento e testes; em produção a api recebe `DB_URL`, `DB_USUARIO` e `DB_SENHA` do ambiente (Secret do Kubernetes).
 - **Sem IA e sem chave de API:** quem escreve o texto do aviso é o Claude da sessão (VS Code), ao cadastrar. A API só guarda e envia. O container também não lê arquivos: `contextoMd` é só uma referência exibida no aviso.
@@ -63,12 +69,15 @@ O `docker-compose.yml` fica na **raiz `CLAUDE/`** e é compartilhado: serviços 
 
 **Origem dos dados:** os dados do SQLite antigo foram migrados em 04/12/2026 por um script de uso único (ids mantidos, conferido campo a campo), removido depois; está no histórico do git (commit `9cccda1`).
 
-**Levar os dados para a produção:** suba a api lá uma vez (o Flyway cria as tabelas) e transfira **só os dados**, sem a tabela de histórico do Flyway:
+**Levar os dados para a produção:** suba a api lá uma vez (o Flyway cria as tabelas e a conta ADMIN id 1, com o mesmo `ACESSO_EMAIL_INICIAL`) e transfira **só os dados de conteúdo**. Ficam de fora o histórico do Flyway e as tabelas de acesso: em produção a conta, as sessões e os tokens são novos (a senha é definida lá, no primeiro acesso).
 ```bash
-docker exec postgres sh -c 'pg_dump -U "$POSTGRES_USER" --data-only --exclude-table=flyway_schema_history -Fc api' > dados-api.dump
-pg_restore -h <host> -U <usuario> -d <banco> --data-only dados-api.dump    # no banco de produção, ainda vazio
+docker exec postgres sh -c 'pg_dump -U "$POSTGRES_USER" --data-only -Fc api \
+  --exclude-table=flyway_schema_history --exclude-table=usuario --exclude-table=codigo_verificacao \
+  --exclude-table=escada_tentativas --exclude-table=ip_bloqueado --exclude-table=sessao \
+  --exclude-table=aparelho_confiavel --exclude-table=token_pessoal --exclude-table=acesso_log' > dados-api.dump
+pg_restore -h <host> -U <usuario> -d <banco> --data-only dados-api.dump    # no banco de produção, ainda sem conteúdo
 ```
-Apague o `dados-api.dump` depois (contém os dados).
+Os dados chegam com `usuario_id = 1`, que é o ADMIN de lá. Apague o `dados-api.dump` depois (contém os dados).
 
 ## Módulo lembretes
 
@@ -232,8 +241,46 @@ docs/src/main/java/dev/api/docs/
 ```
 Testes: `CaminhoTest`, `DocumentoTest` (domínio), `DocumentoServiceTest` e `ExportadorZipTest` (Postgres real; a exportação devolve os mesmos bytes gravados) e `bootstrap/DocsApiTest` (HTTP, cabeçalhos de segurança).
 
+## Módulo acesso
+Login, contas e a segurança HTTP de toda a api. **A regra é toda daqui:** o BFF (Next, na E2) só mostra as telas e guarda o cookie.
+
+### Como uma requisição é autorizada (`FiltroDeAutenticacao` + `SegurancaConfig`)
+1. **Token de serviço** (`X-Servico-Token`, comparado em tempo constante): prova que a chamada veio do BFF. **Exigido por padrão**; só o compose local desliga (`ACESSO_EXIGIR_SERVICO_TOKEN=false`, api em `127.0.0.1`). Ligado sem `SERVICO_TOKEN` (32+ caracteres), a api não sobe.
+2. **IP do cliente:** o do cabeçalho `X-Ip-Cliente` só é aceito com o token de serviço válido; senão vale o da conexão.
+3. **`Authorization: Bearer`**: sessão de login (token opaco aleatório, guardado só como SHA-256; **não é JWT**) ou token pessoal (`pat_...`). O usuário nunca vem de um campo da requisição.
+4. **Regras:** públicas só as rotas do login e do primeiro acesso; `/api/admin/**` exige ADMIN **com sessão de login**; trocar senha, criar token pessoal e excluir a conta exigem sessão de login e a senha atual; o resto, qualquer usuário autenticado. Sem estado no servidor, sem CSRF (não há cookie na api), sem formulário e sem Basic.
+
+### Login
+- **Passo 1:** `POST /api/acesso/login` `{email, senha, aparelho?, pwa}` → `CODIGO_ENVIADO` (com `desafio`) ou, em aparelho confiável, `ENTROU` (com `sessao`).
+- **Passo 2:** `POST /api/acesso/codigo` `{desafio, codigo, confiarAparelho, pwa}` → `{sessao, expiraEm, aparelho?}`. O código tem 6 dígitos, vale 10 min, é de uso único, aceita até 5 tentativas e está ligado ao desafio do passo 1. Reenvio: 1 por minuto e 5 por hora.
+- **Sessão:** 30 min sem uso no navegador; 7 dias na PWA instalada em aparelho confiável; no máximo 30 dias. Aparelho confiável: 30 dias. `POST /api/acesso/sair` encerra.
+- **Escada de espera** (por conta e por IP): 5 erros → 5 min, 10 → 30 min, 15 → 2 h **+ alerta** (Discord hoje; grupo do Geomis no WhatsApp na E5), 20 → 24 h, 25+ → 1 semana. Durante a espera, a tentativa é recusada **sem conferir a senha** e não sobe a escada. Login completo zera. **Só IPs são bloqueados, nunca contas.**
+- **Mensagem sempre genérica** (401): "Não foi possível entrar…". E-mail inexistente gasta o mesmo tempo (bcrypt custo 12 de mentira).
+- **Primeiro acesso / recuperar senha:** `POST /api/acesso/primeiro-acesso` `{email}` (responde igual exista ou não) e `POST /api/acesso/definir-senha` `{desafio, codigo, novaSenha}` (12 a 128 caracteres). Definir ou trocar a senha encerra sessões, aparelhos e tokens pessoais.
+- **E-mail:** SMTP (`SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`; Gmail: senha de app). Enviado em segundo plano (o tempo de resposta não revela se a conta existe); o texto leva só o código e a validade. Sem SMTP, as rotas de código respondem 503.
+
+### Conta (`/api/conta`) e admin (`/api/admin`)
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/conta` | seus dados |
+| PUT | `/api/conta/senha` | `{senhaAtual, novaSenha}` (sessão de login) |
+| GET / DELETE | `/api/conta/sessoes`, `/api/conta/sessoes/{id}` | sessões abertas |
+| GET / DELETE | `/api/conta/aparelhos`, `/api/conta/aparelhos/{id}` | aparelhos confiáveis |
+| GET / POST / DELETE | `/api/conta/tokens`, `/api/conta/tokens/{id}` | tokens pessoais: `{senhaAtual, nome, dias ≤ 90}`; o valor vem **só** na criação |
+| DELETE | `/api/conta` | `{senhaAtual}`: exclusão lógica (LGPD); os dados ficam guardados |
+| GET / POST / PUT | `/api/admin/usuarios`, `/api/admin/usuarios/{id}` | `{nome, email, papel, ativo, usaChaveDoAdmin}`; conta nova sem senha + e-mail de boas-vindas |
+| POST | `/api/admin/usuarios/{id}/zerar-escada`, `/encerrar-sessoes` | |
+| GET | `/api/admin/usuarios/{id}/log` | auditoria da conta (`acesso_log`) |
+| GET / POST / DELETE | `/api/admin/ips-bloqueados`, `/api/admin/ips-bloqueados/{ip}` | `{ip, motivo}` |
+
+**Travas:** o admin não se desativa nem se rebaixa; sempre sobra um ADMIN ativo; o admin nunca define nem vê senha de ninguém. Conta desativada ou excluída perde o acesso na hora (inclusive tokens).
+
+**Limpeza diária** (03:30): sessões e aparelhos vencidos, códigos com mais de 1 dia, escadas paradas há 7 dias e auditoria com mais de 1 ano.
+
+Testes: `EscadaDeEsperaTest` (domínio), `AcessoServiceTest` (Postgres real: escada, código, aparelho, token, troca de senha, travas) e `bootstrap/SegurancaApiTest` (token de serviço, admin só com sessão, isolamento por HTTP, IP vindo do BFF).
+
 ## Segredos
-`DB_USUARIO`, `DB_SENHA` e `DISCORD_WEBHOOK_URL` vêm só do `.env` da raiz `CLAUDE/` (no `.gitignore`); em produção, de Secrets. Nunca gravar senha nem a URL do webhook em arquivos versionados ou em notas.
+`DB_USUARIO`, `DB_SENHA`, `DISCORD_WEBHOOK_URL`, `SMTP_SENHA`, `SERVICO_TOKEN` e `CLAUDE_API_TOKEN` vêm só do `.env` da raiz `CLAUDE/` (no `.gitignore`); em produção, de Secrets. Nunca gravar senha, token nem a URL do webhook em arquivos versionados ou em notas. No banco, senhas ficam em bcrypt e tokens/códigos só como SHA-256.
 
 ### Como pedir ao Claude (fluxo)
 **Cadastrar.** Ex.: "anota reunião sexta 15h sobre Projeto X, com Mario e Carla" ou "toda quinta às 9h me lembra da reunião X".
@@ -244,6 +291,6 @@ Testes: `CaminhoTest`, `DocumentoTest` (domínio), `DocumentoServiceTest` e `Exp
 **Manter atualizado.** Se aparecer novidade sobre o assunto (nova daily, ata, mudança de escopo ou algo que você ficou de ver), o Claude lista os lembretes ativos (`GET /api/lembretes?ativo=true`), acha os ligados àquele projeto (mesmo `contextoMd`/assunto) e **substitui** pelo texto atualizado com `PUT /api/lembretes/{id}` (equivale a apagar e salvar de novo, mas mantém o id), avisando o que mudou. Para tirar uma rotina: `DELETE`.
 
 ## Fora de escopo (por ora)
-WhatsApp (envio pago/complexo), autenticação, integração com Google Agenda, redação por IA dentro da API.
+Integração com Google Agenda. WhatsApp, Discord bot, IA e a PWA são as próximas entregas do [Geomis Agent](../../prompts/geomis-agent.md).
 
-A interface gráfica fica fora da API: é o app desktop [interface-grafica](../interface-grafica/README.md) (JavaFX), que consome estas rotas.
+A interface é a PWA (Next.js, em `app/pwa/`, E2 do Geomis). O app desktop [interface-grafica](../interface-grafica/README.md) não tem login e deixou de funcionar com esta api; será removido na refatoração.

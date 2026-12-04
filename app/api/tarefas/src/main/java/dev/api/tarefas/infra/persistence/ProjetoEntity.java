@@ -17,6 +17,9 @@ class ProjetoEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Dono (vem sempre do usuario da sessao, nunca da requisicao). */
+    @Column(name = "usuario_id")
+    private long usuarioId;
     @Column(name = "squad_id")
     private long squadId;
     private String slug;
@@ -28,9 +31,10 @@ class ProjetoEntity {
 
     protected ProjetoEntity() { }
 
-    static ProjetoEntity de(Projeto p) {
+    static ProjetoEntity de(Projeto p, long usuarioId) {
         ProjetoEntity e = new ProjetoEntity();
         e.id = p.id();
+        e.usuarioId = usuarioId;
         e.squadId = p.squadId();
         e.slug = p.slug();
         e.nome = p.nome();

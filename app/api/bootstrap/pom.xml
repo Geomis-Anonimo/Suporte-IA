@@ -31,6 +31,10 @@
       <groupId>dev.api</groupId>
       <artifactId>api-docs</artifactId>
     </dependency>
+    <dependency>
+      <groupId>dev.api</groupId>
+      <artifactId>api-acesso</artifactId>
+    </dependency>
 
     <!-- banco: driver do PostgreSQL + Flyway (aplica as migracoes de todos os modulos na subida) -->
     <dependency>

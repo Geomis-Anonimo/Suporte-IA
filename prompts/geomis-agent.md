@@ -34,7 +34,7 @@ Entregas, nesta ordem (cada uma funciona sozinha):
 | # | Entrega | Resultado visível |
 |---|---|---|
 | E0 | Migrar a api para PostgreSQL + Flyway + JPA ([spec](api-postgres.md)) | Tudo funciona igual, já no Postgres. **Feita em 04/12** |
-| E0b | Usuários e isolamento: módulo `acesso` (backend do login, §9.1) + `usuario_id` em tudo (§9.3) | Cada dado pertence a um usuário; o Messias vira o usuário ADMIN inicial e o que existe passa a ser dele |
+| E0b | Usuários e isolamento: módulo `acesso` (backend do login, §9.1) + `usuario_id` em tudo (§9.3) | Cada dado pertence a um usuário; o Messias vira o usuário ADMIN inicial e o que existe passa a ser dele. **Feita em 04/12** (backend; telas na E2) |
 | E0c | Notas de projeto no Postgres, módulo `docs` ([spec](docs-no-banco.md)) | `docs/` vira tabela `documento`, com busca sem acento, histórico e fonte única. **Feita em 04/12, antes da E0b** (backend + importação) |
 | E1 | Provedores de IA + proxy de saída (módulo `agente`) | A chave fica salva cifrada, é testada e os modelos são listados; nenhum segredo sai no conteúdo (§8.1) |
 | E2 | **PWA em Next.js + BFF** (§9, §9.1, §9.4): login, Usuários, Conexão, Conversa, Tarefas, Lembretes e Notas | Usar tudo pelo navegador ou instalado no celular, com login |
@@ -467,6 +467,13 @@ Fica **dentro da PWA** e só aparece no menu para quem está logado como ADMIN.
 
 ## 9.3 Multiusuário: um ecossistema por usuário (E0b)
 Cada usuário tem **os próprios** squads, projetos, tarefas, lembretes, conversas, credenciais (chave do OpenRouter), regras de "importante" e canais. Ninguém enxerga nada de outro usuário, nem o ADMIN: ele administra **contas**, não lê os dados delas.
+
+> **Implementado em 04/12/2026** (backend; as telas vêm na E2). Diferenças em relação ao texto desta seção e da §9.1, decididas na implementação:
+> - **O filtro por usuário fica nos adaptadores de persistência**, não nos serviços: cada adaptador recebe o `UsuarioAtualPort` (do `shared`) e filtra toda consulta. É um lugar só, impossível de esquecer num serviço novo, e o core não mudou. Sem usuário autenticado, o adaptador falha. O agendador de lembretes (sistema) tem dois métodos globais, explícitos.
+> - **Sem FK de `usuario_id` para `usuario`:** os módulos não dependem do `acesso`; o isolamento é garantido pela api e coberto por testes de isolamento em cada módulo e por HTTP.
+> - **"Pedir a senha de novo" nas ações críticas** virou: trocar senha, criar token pessoal e excluir conta exigem **sessão de login e a senha atual** no corpo (mais simples e mais forte que a janela de 10 minutos).
+> - **Alerta de 15 erros** sai pelo notificador atual (Discord) até a E5 (grupo do Geomis no WhatsApp); a resposta BLOQUEAR/IGNORAR vem com a E5. Até lá, o bloqueio de IP é pela rota `POST /api/admin/ips-bloqueados`.
+> - **Token pessoal** (`pat_...`, até 90 dias) para o Claude Code, criado pelo script `app/api/scripts/criar-token.sh`.
 
 **Como (simples e explícito):**
 - **Coluna `usuario_id bigint not null`** (com índice) em todas as tabelas "raiz" de cada módulo:

@@ -37,6 +37,17 @@ services:
       DB_USUARIO: ${DB_USUARIO:?defina DB_USUARIO no .env}
       DB_SENHA: ${DB_SENHA:?defina DB_SENHA no .env}
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      # Login. Local, a api fica so em 127.0.0.1 e ainda nao ha o BFF (Next): o token de servico fica desligado.
+      # Em producao ACESSO_EXIGIR_SERVICO_TOKEN nao e definido (padrao true) e SERVICO_TOKEN vem de um Secret.
+      ACESSO_EXIGIR_SERVICO_TOKEN: "false"
+      SERVICO_TOKEN: ${SERVICO_TOKEN:-}
+      ACESSO_EMAIL_INICIAL: ${ACESSO_EMAIL_INICIAL:?defina ACESSO_EMAIL_INICIAL no .env}
+      ACESSO_NOME_INICIAL: ${ACESSO_NOME_INICIAL:?defina ACESSO_NOME_INICIAL no .env}
+      APP_URL: ${APP_URL:-http://127.0.0.1:3000}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORTA: ${SMTP_PORTA:-587}
+      SMTP_USUARIO: ${SMTP_USUARIO:-}
+      SMTP_SENHA: ${SMTP_SENHA:-}
 
 volumes:
   postgres-dados:

@@ -1,6 +1,7 @@
 package dev.api.tarefas.infra.persistence;
 
 import dev.api.tarefas.core.domain.Squad;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -16,6 +17,9 @@ class SquadEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Dono (vem sempre do usuario da sessao, nunca da requisicao). */
+    @Column(name = "usuario_id")
+    private long usuarioId;
     private String slug;
     private String nome;
     private int ordem;
@@ -23,9 +27,10 @@ class SquadEntity {
 
     protected SquadEntity() { }
 
-    static SquadEntity de(Squad s) {
+    static SquadEntity de(Squad s, long usuarioId) {
         SquadEntity e = new SquadEntity();
         e.id = s.id();
+        e.usuarioId = usuarioId;
         e.slug = s.slug();
         e.nome = s.nome();
         e.ordem = s.ordem();

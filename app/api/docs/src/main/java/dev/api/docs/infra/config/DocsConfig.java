@@ -16,24 +16,29 @@ import dev.api.docs.infra.persistence.JpaAnexoRepository;
 import dev.api.docs.infra.persistence.JpaContatoRepository;
 import dev.api.docs.infra.persistence.JpaDocumentoRepository;
 import dev.api.shared.core.port.RelogioPort;
+import dev.api.shared.core.port.UsuarioAtualPort;
 import dev.api.shared.core.seguranca.DetectorDeSegredos;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Modulo docs: liga as portas do core aos adaptadores. RelogioPort e DetectorDeSegredos vem do modulo shared. */
+/**
+ * Modulo docs: liga as portas do core aos adaptadores. RelogioPort e DetectorDeSegredos vem do modulo shared;
+ * UsuarioAtualPort (quem esta logado, para isolar os dados por usuario) vem do modulo acesso.
+ */
 @Configuration
 public class DocsConfig {
 
     @Bean
-    DocumentoRepository documentoRepository(DocumentoJpaRepository jpa, DocumentoVersaoJpaRepository versoes) {
-        return new JpaDocumentoRepository(jpa, versoes);
+    DocumentoRepository documentoRepository(DocumentoJpaRepository jpa, DocumentoVersaoJpaRepository versoes,
+                                            UsuarioAtualPort usuario) {
+        return new JpaDocumentoRepository(jpa, versoes, usuario);
     }
 
     @Bean
-    AnexoRepository anexoRepository(AnexoJpaRepository jpa) { return new JpaAnexoRepository(jpa); }
+    AnexoRepository anexoRepository(AnexoJpaRepository jpa, UsuarioAtualPort u) { return new JpaAnexoRepository(jpa, u); }
 
     @Bean
-    ContatoRepository contatoRepository(ContatoJpaRepository jpa) { return new JpaContatoRepository(jpa); }
+    ContatoRepository contatoRepository(ContatoJpaRepository jpa, UsuarioAtualPort u) { return new JpaContatoRepository(jpa, u); }
 
     @Bean
     DocumentoService documentoService(DocumentoRepository repo, RelogioPort relogio, DetectorDeSegredos detector) {

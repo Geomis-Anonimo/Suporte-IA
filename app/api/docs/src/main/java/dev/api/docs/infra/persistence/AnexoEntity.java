@@ -21,6 +21,9 @@ class AnexoEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Dono (o mesmo da nota). */
+    @Column(name = "usuario_id")
+    private long usuarioId;
     @Column(name = "documento_id")
     private long documentoId;
     private String nome;
@@ -34,8 +37,9 @@ class AnexoEntity {
 
     protected AnexoEntity() { }
 
-    static AnexoEntity de(Anexo a, byte[] dados) {
+    static AnexoEntity de(Anexo a, byte[] dados, long usuarioId) {
         AnexoEntity e = new AnexoEntity();
+        e.usuarioId = usuarioId;
         e.documentoId = a.documentoId();
         e.nome = a.nome();
         e.tipoConteudo = a.tipoConteudo();

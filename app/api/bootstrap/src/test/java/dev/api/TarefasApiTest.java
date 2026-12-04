@@ -10,23 +10,45 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.api.acesso.core.application.CredencialService;
+import dev.api.acesso.core.application.port.UsuarioRepository;
+import dev.api.acesso.core.domain.Papel;
+import jakarta.servlet.Filter;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.context.WebApplicationContext;
 
 /** Rotas do modulo tarefas pela aplicacao inteira (status HTTP e corpo {"erro"}). */
-@SpringBootTest(properties = "lembretes.job.intervalo-ms=3600000")
-@AutoConfigureMockMvc
-@Import(PostgresDeTeste.class)
+@SpringBootTest
+@ActiveProfiles("teste")
+@Import(ApiDeTeste.class)
 class TarefasApiTest {
 
     @Autowired
+    WebApplicationContext contexto;
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    Filter seguranca;
+    @Autowired
+    UsuarioRepository usuarios;
+    @Autowired
+    CredencialService credenciais;
+
     MockMvc mvc;
+
+    @BeforeEach
+    void entrar() {
+        String token = ApiDeTeste.tokenDeNovoUsuario(usuarios, credenciais, "tarefas-" + System.nanoTime() + "@exemplo.com", Papel.USUARIO);
+        mvc = ApiDeTeste.mvc(contexto, seguranca, token);
+    }
 
     @Autowired
     ObjectMapper json;

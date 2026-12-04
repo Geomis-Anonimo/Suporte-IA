@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Toda consulta recebe o usuario: nenhuma le ou altera nota de outro. */
 public interface DocumentoJpaRepository extends JpaRepository<DocumentoEntity, Long> {
 
     /** Nota sem o conteudo (listas e arvore): o Spring Data so busca estas colunas. */
@@ -45,28 +46,32 @@ public interface DocumentoJpaRepository extends JpaRepository<DocumentoEntity, L
         String getTrecho();
     }
 
-    Optional<DocumentoEntity> findByCaminho(String caminho);
+    Optional<DocumentoEntity> findByIdAndUsuarioId(long id, long usuarioId);
 
-    boolean existsByCaminho(String caminho);
+    Optional<DocumentoEntity> findByUsuarioIdAndCaminho(long usuarioId, String caminho);
+
+    boolean existsByUsuarioIdAndCaminho(long usuarioId, String caminho);
+
+    boolean existsByIdAndUsuarioId(long id, long usuarioId);
 
     /** Trava a linha ate o fim da transacao: duas edicoes da mesma nota nunca se cruzam. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select d from DocumentoEntity d where d.id = :id")
-    Optional<DocumentoEntity> travarPorId(long id);
+    @Query("select d from DocumentoEntity d where d.id = :id and d.usuarioId = :usuarioId")
+    Optional<DocumentoEntity> travarPorId(long id, long usuarioId);
 
-    List<ResumoView> findByIdIn(Collection<Long> ids);
+    List<ResumoView> findByUsuarioIdAndIdIn(long usuarioId, Collection<Long> ids);
 
-    List<ResumoView> findByExcluidoEmIsNullOrderByCaminho();
+    List<ResumoView> findByUsuarioIdAndExcluidoEmIsNullOrderByCaminho(long usuarioId);
 
-    List<ResumoView> findByExcluidoEmIsNotNullOrderByExcluidoEmDesc();
+    List<ResumoView> findByUsuarioIdAndExcluidoEmIsNotNullOrderByExcluidoEmDesc(long usuarioId);
 
     @Modifying
     @Transactional
-    @Query("update DocumentoEntity d set d.excluidoEm = :quando where d.id = :id")
-    int definirExclusao(long id, Instant quando);
+    @Query("update DocumentoEntity d set d.excluidoEm = :quando where d.id = :id and d.usuarioId = :usuarioId")
+    int definirExclusao(long id, long usuarioId, Instant quando);
 
     /**
-     * Busca de texto em portugues sem acento (indice GIN idx_documento_busca), por relevancia.
+     * Busca de texto em portugues sem acento (indice GIN idx_documento_busca), por relevancia, so nas notas do usuario.
      * O trecho (ts_headline, que e caro) so e calculado para a pagina pedida.
      * Todos os valores entram como parametro; nada e concatenado no SQL.
      */
@@ -80,7 +85,8 @@ public interface DocumentoJpaRepository extends JpaRepository<DocumentoEntity, L
               SELECT d.id, d.conteudo_md,
                      ts_rank_cd(d.busca, websearch_to_tsquery('portugues_sem_acento', :busca)) AS relevancia
               FROM documento d
-              WHERE d.excluido_em IS NULL
+              WHERE d.usuario_id = :usuario
+                AND d.excluido_em IS NULL
                 AND d.busca @@ websearch_to_tsquery('portugues_sem_acento', :busca)
                 AND (CAST(:squad AS text) IS NULL OR d.squad = :squad)
                 AND (CAST(:projeto AS text) IS NULL OR d.projeto = :projeto)
@@ -90,18 +96,20 @@ public interface DocumentoJpaRepository extends JpaRepository<DocumentoEntity, L
               LIMIT :limite OFFSET :offset
             ) r
             ORDER BY r.relevancia DESC, r.id""")
-    List<IdTrecho> buscarTexto(String busca, String squad, String projeto, String tipo, String tag, int limite, int offset);
+    List<IdTrecho> buscarTexto(long usuario, String busca, String squad, String projeto, String tipo, String tag, int limite,
+                               int offset);
 
     /** Listagem sem texto: mais recentes primeiro (data do nome do arquivo; sem data, por ultimo). */
     @Query(nativeQuery = true, value = """
             SELECT d.id AS id, CAST(NULL AS text) AS trecho
             FROM documento d
-            WHERE d.excluido_em IS NULL
+            WHERE d.usuario_id = :usuario
+              AND d.excluido_em IS NULL
               AND (CAST(:squad AS text) IS NULL OR d.squad = :squad)
               AND (CAST(:projeto AS text) IS NULL OR d.projeto = :projeto)
               AND (CAST(:tipo AS text) IS NULL OR d.tipo = :tipo)
               AND (CAST(:tag AS text) IS NULL OR d.tags @> jsonb_build_array(CAST(:tag AS text)))
             ORDER BY d.data DESC NULLS LAST, d.id DESC
             LIMIT :limite OFFSET :offset""")
-    List<IdTrecho> listar(String squad, String projeto, String tipo, String tag, int limite, int offset);
+    List<IdTrecho> listar(long usuario, String squad, String projeto, String tipo, String tag, int limite, int offset);
 }

@@ -25,6 +25,9 @@ class TarefaEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Dono (vem sempre do usuario da sessao, nunca da requisicao). */
+    @Column(name = "usuario_id")
+    private long usuarioId;
     @Column(name = "squad_id")
     private long squadId;
     @Column(name = "projeto_id")
@@ -50,9 +53,10 @@ class TarefaEntity {
 
     protected TarefaEntity() { }
 
-    static TarefaEntity de(Tarefa t) {
+    static TarefaEntity de(Tarefa t, long usuarioId) {
         TarefaEntity e = new TarefaEntity();
         e.id = t.id();
+        e.usuarioId = usuarioId;
         e.squadId = t.squadId();
         e.projetoId = t.projetoId();
         e.titulo = t.titulo();

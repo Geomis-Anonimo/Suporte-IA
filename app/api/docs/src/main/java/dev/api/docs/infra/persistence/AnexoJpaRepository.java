@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Toda consulta recebe o usuario: nenhuma le ou apaga anexo de outro. */
 public interface AnexoJpaRepository extends JpaRepository<AnexoEntity, Long> {
 
     /** Metadados sem os bytes: o Spring Data so busca estas colunas. */
@@ -27,17 +28,17 @@ public interface AnexoJpaRepository extends JpaRepository<AnexoEntity, Long> {
         Instant getCriadoEm();
     }
 
-    List<AnexoView> findByDocumentoIdOrderByNome(long documentoId);
+    List<AnexoView> findByUsuarioIdAndDocumentoIdOrderByNome(long usuarioId, long documentoId);
 
-    Optional<AnexoView> findAnexoById(long id);
+    Optional<AnexoView> findAnexoByIdAndUsuarioId(long id, long usuarioId);
 
-    @Query("select a.dados from AnexoEntity a where a.id = :id")
-    Optional<byte[]> dados(long id);
+    @Query("select a.dados from AnexoEntity a where a.id = :id and a.usuarioId = :usuarioId")
+    Optional<byte[]> dados(long id, long usuarioId);
 
-    boolean existsByDocumentoIdAndNome(long documentoId, String nome);
+    boolean existsByUsuarioIdAndDocumentoIdAndNome(long usuarioId, long documentoId, String nome);
 
     @Modifying
     @Transactional
-    @Query("delete from AnexoEntity a where a.id = :id")
-    int apagar(long id);
+    @Query("delete from AnexoEntity a where a.id = :id and a.usuarioId = :usuarioId")
+    int apagar(long id, long usuarioId);
 }

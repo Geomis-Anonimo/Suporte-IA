@@ -29,6 +29,9 @@ class DocumentoEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Dono (vem sempre do usuario da sessao, nunca da requisicao). */
+    @Column(name = "usuario_id")
+    private long usuarioId;
     private String caminho;
     @Enumerated(EnumType.STRING)
     private TipoDocumento tipo;
@@ -50,9 +53,10 @@ class DocumentoEntity {
 
     protected DocumentoEntity() { }
 
-    static DocumentoEntity de(Documento d) {
+    static DocumentoEntity de(Documento d, long usuarioId) {
         DocumentoEntity e = new DocumentoEntity();
         e.id = d.id();
+        e.usuarioId = usuarioId;
         e.criadoEm = d.criadoEm();
         e.excluidoEm = d.excluidoEm();
         e.aplicar(d);
@@ -79,4 +83,6 @@ class DocumentoEntity {
     }
 
     int versao() { return versao; }
+
+    long usuarioId() { return usuarioId; }
 }
