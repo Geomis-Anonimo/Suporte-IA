@@ -75,7 +75,7 @@ public class LembretesConfig {
                 Duration.ofMinutes(janela), Duration.ofMinutes(tolerancia));
     }
 
-    /** Desligavel com lembretes.job.ativo=false (ex.: na importacao de notas, para nao avisar em dobro). */
+    /** Desligavel com lembretes.job.ativo=false (ex.: comandos de linha que sobem a api so para uma tarefa). */
     @Bean
     @ConditionalOnProperty(name = "lembretes.job.ativo", havingValue = "true", matchIfMissing = true)
     LembreteScheduler lembreteScheduler(DispararLembretesVencidosService disparar) {

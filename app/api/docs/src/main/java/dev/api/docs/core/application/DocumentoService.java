@@ -11,7 +11,6 @@ import dev.api.shared.core.DadosInvalidosException;
 import dev.api.shared.core.RecursoNaoEncontradoException;
 import dev.api.shared.core.port.RelogioPort;
 import dev.api.shared.core.seguranca.DetectorDeSegredos;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -53,16 +52,11 @@ public class DocumentoService {
     }
 
     public Documento criar(NovaNota nota) {
-        return criar(nota, relogio.agora());
-    }
-
-    /** Cria com uma data de criacao especifica (usado pelo importador, com a data do arquivo). */
-    public Documento criar(NovaNota nota, Instant quando) {
         Caminho caminho = Caminho.de(nota.caminho());
         if (repo.existeCaminho(caminho.valor()))
             throw new ConflitoException("Ja existe uma nota em " + caminho.valor());
         recusarSegredos(nota.conteudoMd());
-        return repo.inserir(Documento.nova(caminho, nota.conteudoMd(), nota.tags(), quando));
+        return repo.inserir(Documento.nova(caminho, nota.conteudoMd(), nota.tags(), relogio.agora()));
     }
 
     public Documento atualizar(long id, EdicaoNota edicao) {
@@ -95,10 +89,6 @@ public class DocumentoService {
 
     public Documento obterPorCaminho(String caminho) {
         return repo.buscarPorCaminho(Caminho.de(caminho).valor()).orElseThrow(() -> naoEncontrada("Nota " + caminho));
-    }
-
-    public boolean existe(String caminho) {
-        return repo.existeCaminho(Caminho.de(caminho).valor());
     }
 
     public List<ResumoDocumento> buscar(FiltroNotas f) {

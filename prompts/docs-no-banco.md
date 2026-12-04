@@ -146,7 +146,7 @@ Regras gerais e a varredura das outras tabelas: [api-postgres.md §4.1](api-post
 
 ## 6. Migração do `docs/` atual (uma vez só)
 - **Onde roda:** em **produção**, depois do deploy (decisão de 04/12). Localmente, só para testar o importador.
-- **Importador** na própria api, ativado só pelo perfil `importar-docs` (não existe rota HTTP para isso). Exemplo no compose local (em produção, o equivalente é um Job do Kubernetes com a pasta montada só leitura):
+- **(Feito e removido em 04/12/2026; ficou no commit `9cccda1`.)** **Importador** na própria api, ativado só pelo perfil `importar-docs` (não existe rota HTTP para isso). Exemplo no compose local (em produção, o equivalente é um Job do Kubernetes com a pasta montada só leitura):
   ```
   docker compose run --rm -v ./docs:/importar:ro api --spring.profiles.active=importar-docs
   ```

@@ -12,7 +12,6 @@ import dev.api.shared.core.seguranca.DetectorDeSegredos;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 
@@ -36,11 +35,6 @@ public class AnexoService {
     }
 
     public Anexo anexar(long documentoId, String nome, byte[] dados) {
-        return anexar(documentoId, nome, dados, relogio.agora());
-    }
-
-    /** Anexa com uma data especifica (usado pelo importador, com a data do arquivo). */
-    public Anexo anexar(long documentoId, String nome, byte[] dados, Instant quando) {
         var documento = documentos.buscarPorId(documentoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Nota " + documentoId + " nao encontrada"));
         if (documento.naLixeira()) throw new ConflitoException("A nota " + documentoId + " esta na lixeira");
@@ -58,7 +52,7 @@ public class AnexoService {
         }
         if (anexos.existeNome(documentoId, nome))
             throw new ConflitoException("A nota " + documentoId + " ja tem um anexo chamado " + nome);
-        var anexo = new Anexo(null, documentoId, nome, tipo.tipoConteudo(), dados.length, sha256(dados), quando);
+        var anexo = new Anexo(null, documentoId, nome, tipo.tipoConteudo(), dados.length, sha256(dados), relogio.agora());
         return anexos.inserir(anexo, dados);
     }
 

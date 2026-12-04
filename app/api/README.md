@@ -21,8 +21,7 @@ app/api/
   docs/            # api-docs: notas de projeto (rotas /api/docs, /api/anexos, /api/contatos)
                    #   resources/db/migration/V202612041000__docs_inicial.sql      -> documento, documento_versao, anexo, contato
   bootstrap/       # api-bootstrap: ApiApplication + application.properties; gera o api.jar
-  migracao/        # script único SQLite -> Postgres (ver "Banco")
-  data/api.db      # SQLite antigo, só como backup até a conferência (não versionado)
+  data/api.db      # SQLite antigo (antes de 04/12/2026), só como backup; pode ser apagado (não versionado)
 ```
 Regras dos módulos:
 - **Um módulo de domínio depende só de `shared`, nunca de outro domínio.** O Maven garante isso: um módulo não enxerga as classes de outro sem declarar a dependência no `pom.xml`.
@@ -62,13 +61,7 @@ O `docker-compose.yml` fica na **raiz `CLAUDE/`** e é compartilhado: serviços 
 - **Backup:** `docker exec postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc api' > backup-api.dump` (o arquivo contém os dados: guarde fora do repositório). Restaurar: `pg_restore`.
 - **Abrir no DBeaver (local):** host `127.0.0.1`, porta `5432`, banco `api`, usuário e senha do `.env`.
 
-### Migração dos dados do SQLite (uma vez só)
-Leva o `data/api.db` para o Postgres mantendo os ids, numa transação só (se algo falhar, nada é gravado). Recusa rodar se o Postgres já tiver dados.
-1. `docker compose up -d --build` e espere a api subir (o Flyway cria as tabelas).
-2. Em `app/api/`: `bash migracao/migrar-sqlite-para-postgres.sh`.
-3. Confira a tabela "sqlite × postgres" que ele mostra. Disparos de lembretes já apagados ficam de fora (o SQLite não tinha FK).
-
-O `api.db` **não é apagado**: fica como backup até você conferir o board e os lembretes.
+**Origem dos dados:** os dados do SQLite antigo foram migrados em 04/12/2026 por um script de uso único (ids mantidos, conferido campo a campo), removido depois; está no histórico do git (commit `9cccda1`).
 
 **Levar os dados para a produção:** suba a api lá uma vez (o Flyway cria as tabelas) e transfira **só os dados**, sem a tabela de histórico do Flyway:
 ```bash
@@ -222,17 +215,8 @@ Notas de projeto (atas, dailies, READMEs, fluxos), seus anexos e os contatos dos
 ### Busca e índices
 Coluna `busca` (`tsvector` gerado pelo próprio Postgres: título > tags > conteúdo) com índice GIN, na configuração `portugues_sem_acento` (`unaccent` + radical em português: "reuniao" acha "Reunião", "cancelamento" acha "cancelamentos"). A entrada da busca passa por `websearch_to_tsquery`, que aceita texto livre, `"frase"` e `-excluir` e nunca quebra. **Produção:** a extensão `unaccent` é criada pela migração (é "trusted" no PG 13+); se o usuário da api não puder, o admin roda `CREATE EXTENSION unaccent;` no banco antes.
 
-### Importação da antiga pasta `docs/` (uma vez só)
-Roda a api com o perfil `importar-docs` (sem servidor web e sem o agendador de lembretes), com a pasta montada **somente leitura**:
-```bash
-# na raiz CLAUDE/, com a api e o postgres no ar (Git Bash: MSYS_NO_PATHCONV=1 e "$(pwd -W)")
-MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -v "$(pwd -W)/docs:/importar:ro" api --spring.profiles.active=importar-docs
-```
-- `.md` vira nota (com a data do arquivo); arquivos em `anexos/` vão para a nota da mesma pasta com o mesmo prefixo de data, ou para o `README.md` do projeto; `contatos.json` vira contatos; `INDEX.md` é pulado.
-- **Idempotente:** o que já existe é pulado. O log mostra o relatório (só caminhos e motivos): importados, pulados e recusados.
-- **Em produção:** o mesmo, como um Job do Kubernetes com a pasta montada só leitura, ou levando os dados com `pg_dump --data-only` (seção "Banco").
-
-Feita em 04/12/2026: 113 notas, 4 anexos e 20 contatos, 0 recusados. A exportação (`/api/docs/exportar`) devolveu os 117 arquivos **idênticos byte a byte** aos da pasta.
+### Origem dos dados
+A antiga pasta `docs/` foi importada em 04/12/2026 por um importador de uso único (113 notas, 4 anexos e 20 contatos, 0 recusados; a exportação devolveu os 117 arquivos **idênticos byte a byte**). O importador e o script de migração do SQLite foram removidos depois (estão no histórico do git, commit `9cccda1`): a produção recebe os dados por `pg_dump --data-only` (seção "Banco").
 
 ### Arquitetura do módulo
 ```
@@ -242,12 +226,11 @@ docs/src/main/java/dev/api/docs/
   core/application/   DocumentoService (versão, histórico, lixeira, busca, árvore), AnexoService, ContatoService
     port/             DocumentoRepository, AnexoRepository, ContatoRepository
   infra/persistence/  Entity + JpaRepository + adaptador JPA (busca em SQL nativo parametrizado; edição com trava da linha)
-  infra/importacao/   ImportadorDocs + ImportarDocsRunner (só no perfil importar-docs)
   infra/exportacao/   ExportadorZip
   infra/config/       DocsConfig
   presentation/       DocumentoController, AnexoController, ContatoController + dto/DocsDtos
 ```
-Testes: `CaminhoTest`, `DocumentoTest` (domínio), `DocumentoServiceTest` e `ImportadorDocsTest` (Postgres real; inclui a volta importar → exportar com os mesmos bytes) e `bootstrap/DocsApiTest` (HTTP, cabeçalhos de segurança).
+Testes: `CaminhoTest`, `DocumentoTest` (domínio), `DocumentoServiceTest` e `ExportadorZipTest` (Postgres real; a exportação devolve os mesmos bytes gravados) e `bootstrap/DocsApiTest` (HTTP, cabeçalhos de segurança).
 
 ## Segredos
 `DB_USUARIO`, `DB_SENHA` e `DISCORD_WEBHOOK_URL` vêm só do `.env` da raiz `CLAUDE/` (no `.gitignore`); em produção, de Secrets. Nunca gravar senha nem a URL do webhook em arquivos versionados ou em notas.

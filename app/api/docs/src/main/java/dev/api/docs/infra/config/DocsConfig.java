@@ -8,8 +8,6 @@ import dev.api.docs.core.application.port.AnexoRepository;
 import dev.api.docs.core.application.port.ContatoRepository;
 import dev.api.docs.core.application.port.DocumentoRepository;
 import dev.api.docs.infra.exportacao.ExportadorZip;
-import dev.api.docs.infra.importacao.ImportadorDocs;
-import dev.api.docs.infra.importacao.ImportarDocsRunner;
 import dev.api.docs.infra.persistence.AnexoJpaRepository;
 import dev.api.docs.infra.persistence.ContatoJpaRepository;
 import dev.api.docs.infra.persistence.DocumentoJpaRepository;
@@ -19,11 +17,8 @@ import dev.api.docs.infra.persistence.JpaContatoRepository;
 import dev.api.docs.infra.persistence.JpaDocumentoRepository;
 import dev.api.shared.core.port.RelogioPort;
 import dev.api.shared.core.seguranca.DetectorDeSegredos;
-import java.nio.file.Path;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 
 /** Modulo docs: liga as portas do core aos adaptadores. RelogioPort e DetectorDeSegredos vem do modulo shared. */
 @Configuration
@@ -57,13 +52,5 @@ public class DocsConfig {
     @Bean
     ExportadorZip exportadorZip(DocumentoService d, AnexoService a, ContatoService c, ObjectMapper json) {
         return new ExportadorZip(d, a, c, json);
-    }
-
-    /** So existe com o perfil importar-docs (importacao unica da antiga pasta docs/). */
-    @Bean
-    @Profile("importar-docs")
-    ImportarDocsRunner importarDocsRunner(DocumentoService d, AnexoService a, ContatoService c, ObjectMapper json,
-                                          @Value("${docs.importar.pasta:/importar}") String pasta) {
-        return new ImportarDocsRunner(new ImportadorDocs(d, a, c, json), Path.of(pasta));
     }
 }
