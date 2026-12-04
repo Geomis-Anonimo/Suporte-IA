@@ -17,6 +17,7 @@
       tarefas    -> board de tarefas: squads, projetos, tarefas (depende so de shared)
       docs       -> notas de projeto, anexos e contatos (depende so de shared)
       acesso     -> usuarios, login, sessoes, tokens pessoais, admin e a seguranca HTTP (depende so de shared)
+      agente     -> provedores de IA (chave cifrada) e o proxy de saida que mascara segredos (depende so de shared)
       bootstrap  -> Spring Boot que junta os modulos e gera o jar executavel
     Banco: PostgreSQL. Cada modulo traz as proprias migracoes Flyway em src/main/resources/db/migration/.
     Modulo novo: criar a pasta, declarar em <modules> e como dependencia do bootstrap.
@@ -33,15 +34,25 @@
     <module>tarefas</module>
     <module>docs</module>
     <module>acesso</module>
+    <module>agente</module>
     <module>bootstrap</module>
   </modules>
 
   <properties>
     <java.version>17</java.version>
+    <!-- 1.1.x e a linha para Spring Boot 3.4/3.5 (a 2.x exige Boot 4) -->
+    <spring-ai.version>1.1.8</spring-ai.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>org.springframework.ai</groupId>
+        <artifactId>spring-ai-bom</artifactId>
+        <version>${spring-ai.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <dependency>
         <groupId>dev.api</groupId>
         <artifactId>api-shared</artifactId>
@@ -60,6 +71,11 @@
       <dependency>
         <groupId>dev.api</groupId>
         <artifactId>api-acesso</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.api</groupId>
+        <artifactId>api-agente</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

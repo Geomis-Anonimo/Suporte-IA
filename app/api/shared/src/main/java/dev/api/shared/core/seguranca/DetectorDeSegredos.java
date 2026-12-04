@@ -16,6 +16,21 @@ public final class DetectorDeSegredos {
     /** Onde o segredo apareceu. {@code linha} comeca em 1. */
     public record Achado(String tipo, int linha) { }
 
+    /** Posicao exata de um segredo no texto ({@code fim} exclusivo), para mascarar so aquele trecho. */
+    public record Trecho(int inicio, int fim, String tipo) { }
+
+    /** Todos os trechos com segredo, em ordem de inicio (usado pelo proxy de saida para trocar por marcadores). */
+    public List<Trecho> localizar(String texto) {
+        List<Trecho> trechos = new ArrayList<>();
+        if (texto == null || texto.isEmpty()) return trechos;
+        for (Map.Entry<String, Pattern> padrao : PADROES.entrySet()) {
+            var m = padrao.getValue().matcher(texto);
+            while (m.find()) trechos.add(new Trecho(m.start(), m.end(), padrao.getKey()));
+        }
+        trechos.sort(java.util.Comparator.comparingInt(Trecho::inicio));
+        return trechos;
+    }
+
     private static final Map<String, Pattern> PADROES = new LinkedHashMap<>();
 
     static {

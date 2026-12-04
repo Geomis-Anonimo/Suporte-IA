@@ -28,7 +28,8 @@ class ApiApplicationTest {
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'", String.class);
         assertThat(tabelas).contains("lembrete", "disparo", "squad", "projeto", "tarefa", "documento", "documento_versao",
                 "anexo", "contato", "usuario", "codigo_verificacao", "escada_tentativas", "ip_bloqueado", "sessao",
-                "aparelho_confiavel", "token_pessoal", "acesso_log", "flyway_schema_history");
+                "aparelho_confiavel", "token_pessoal", "acesso_log", "provedor_ia", "agente_config", "uso_ia",
+                "mascaramento", "flyway_schema_history");
     }
 
     @Test
@@ -39,7 +40,8 @@ class ApiApplicationTest {
                 "idx_documento_squad", "idx_documento_tipo", "idx_documento_tags", "uk_documento_versao", "uk_anexo_nome",
                 "uk_contato_email", "uk_usuario_email", "uk_codigo_desafio", "uk_sessao_token", "uk_aparelho_token",
                 "uk_token_pessoal", "idx_acesso_log_usuario", "idx_tarefa_usuario", "idx_projeto_usuario",
-                "idx_lembrete_usuario", "idx_anexo_usuario");
+                "idx_lembrete_usuario", "idx_anexo_usuario", "uk_provedor_nome", "idx_agente_config_provedor",
+                "idx_uso_ia_provedor", "idx_mascaramento_usuario");
     }
 
     /** Toda tabela de dados de usuario tem a coluna usuario_id (isolamento por usuario). */
@@ -48,7 +50,8 @@ class ApiApplicationTest {
         List<String> comDono = jdbc.queryForList(
                 "SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'usuario_id'",
                 String.class);
-        assertThat(comDono).contains("squad", "projeto", "tarefa", "lembrete", "documento", "anexo", "contato");
+        assertThat(comDono).contains("squad", "projeto", "tarefa", "lembrete", "documento", "anexo", "contato", "provedor_ia",
+                "agente_config", "uso_ia", "mascaramento");
     }
 
     /** Regra do banco: toda chave estrangeira tem um indice que comeca pelas colunas dela. */
