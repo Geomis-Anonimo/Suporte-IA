@@ -1,6 +1,6 @@
 # api
 
-API da base CLAUDE, organizada como **monolito modular**: cada domínio é um módulo Maven independente, e todos rodam juntos num único Spring Boot, num único container e num único banco **PostgreSQL**. Módulos de domínio: **lembretes**, **tarefas** (board estilo Azure, [seção abaixo](#módulo-tarefas)), **docs** (notas de projeto, anexos e contatos, [seção abaixo](#módulo-docs)) e **acesso** (login, contas e a segurança HTTP, [seção abaixo](#módulo-acesso)). **Toda rota exige login, e cada usuário só enxerga os próprios dados.** No módulo **lembretes**, você pede ao Claude para anotar uma reunião ou rotina, a API registra e **avisa no Discord** no horário combinado, com um texto em linguagem natural, os participantes e o `.md` de contexto. Spring Boot 3.5, PostgreSQL + Flyway + Spring Data JPA, arquitetura hexagonal em cada módulo, roda em Docker (não precisa de Java instalado).
+API da base CLAUDE, organizada como **monolito modular**: cada domínio é um módulo Maven independente, e todos rodam juntos num único Spring Boot, num único container e num único banco **PostgreSQL**. Módulos de domínio: **lembretes**, **tarefas** (board estilo Azure, [seção abaixo](#módulo-tarefas)), **docs** (notas de projeto, anexos e contatos, [seção abaixo](#módulo-docs)) **acesso** (login, contas e a segurança HTTP, [seção abaixo](#módulo-acesso)) e **agente** (provedores de IA e o proxy de saída, [seção abaixo](#módulo-agente)). **Toda rota exige login, e cada usuário só enxerga os próprios dados.** No módulo **lembretes**, você pede ao Claude para anotar uma reunião ou rotina, a API registra e **avisa no Discord** no horário combinado, com um texto em linguagem natural, os participantes e o `.md` de contexto. Spring Boot 3.5, PostgreSQL + Flyway + Spring Data JPA, arquitetura hexagonal em cada módulo, roda em Docker (não precisa de Java instalado).
 
 Decisões do refinamento original (quando ainda era só `lembretes-api`): [REFINAMENTO.md](REFINAMENTO.md).
 
@@ -22,6 +22,7 @@ app/api/
                    #   resources/db/migration/V202612041000__docs_inicial.sql      -> documento, documento_versao, anexo, contato
   acesso/          # api-acesso: usuarios, login, sessoes, tokens pessoais, admin (rotas /api/acesso, /api/conta, /api/admin)
                    #   e a seguranca HTTP de toda a api (Spring Security); implementa o UsuarioAtualPort do shared
+  agente/          # api-agente: provedores de IA (OpenRouter e compativeis com OpenAI) e o proxy de saida (rotas /api/agente)
   bootstrap/       # api-bootstrap: ApiApplication + application.properties; gera o api.jar
   scripts/         # criar-token.sh: token pessoal do Claude Code, gravado no .env sem exibir
   data/api.db      # SQLite antigo (antes de 04/12/2026), só como backup; pode ser apagado (não versionado)
@@ -279,8 +280,36 @@ Login, contas e a segurança HTTP de toda a api. **A regra é toda daqui:** o BF
 
 Testes: `EscadaDeEsperaTest` (domínio), `AcessoServiceTest` (Postgres real: escada, código, aparelho, token, troca de senha, travas) e `bootstrap/SegurancaApiTest` (token de serviço, admin só com sessão, isolamento por HTTP, IP vindo do BFF).
 
+## Módulo agente
+Provedores de IA de cada usuário e o **proxy de saída**: nenhum segredo sai no conteúdo enviado ao modelo. É a base da conversa com o Geomis (E2/E3).
+
+### Provedores (`/api/agente/provedores`)
+| Método | Rota | Descrição |
+|---|---|---|
+| GET / POST | `/api/agente/provedores` | lista / cria `{tipo, nome, urlBase?, modelo?, limiteChamadasDia?}`. `OPENROUTER` tem endereço fixo; `PERSONALIZADO` é qualquer api compatível com OpenAI |
+| GET / PUT / DELETE | `/api/agente/provedores/{id}` | **mudar o `urlBase` apaga a chave** (a chave de um serviço nunca vai para outro) |
+| PUT / DELETE | `/api/agente/provedores/{id}/chave` | `{chave}`: guarda **cifrada** (AES-256-GCM); a resposta mostra só `••••` + 4 finais. OpenRouter exige `sk-or-` |
+| POST | `/api/agente/provedores/{id}/ativar` | escolhe o provedor usado pelo agente |
+| POST | `/api/agente/provedores/{id}/testar` | OpenRouter: confere a chave e mostra uso/limite (US$); personalizado: manda "responda ok" pelo proxy |
+| GET | `/api/agente/provedores/{id}/modelos` | só OpenRouter: modelos que aceitam ferramentas, com preço por 1M tokens |
+
+- **Endereço do personalizado:** só `https`, sem usuário/senha e sem query. O host **não pode resolver para IP interno** (loopback, rede privada, link-local/metadados da nuvem, CGNAT); isso é conferido ao salvar e a cada chamada. O cliente HTTP **não segue redirecionamento**.
+- **Limite diário** do personalizado (`limiteChamadasDia`): cada chamada ao modelo conta uma; estourou, 429.
+- **Chave mestra:** `AGENTE_CHAVE_MESTRA` (32 bytes em base64, `openssl rand -base64 32`), só no ambiente. Sem ela o agente responde 503. **Faça backup dela fora do projeto:** sem a chave, as chaves salvas não se recuperam. O valor cifrado fica ligado ao usuário (dado autenticado do GCM): copiado para outra conta, não decifra.
+- **Erros do provedor** viram mensagens fixas (chave inválida, sem crédito, limite, indisponível; 502). 4xx não repete; 5xx e tempo esgotado tentam mais uma vez.
+
+### Proxy de saída (`ModeloIAProtegido` + `ProtecaoDeSaida` + `GuardaFinal`)
+- **Único caminho até o modelo:** o único bean de `ModeloIA` é o `ModeloIAProtegido`; o adaptador Spring AI é criado dentro da config e nunca vira bean.
+- **Mascara antes de enviar:** valores das chaves cadastradas (exatos), tokens de formato conhecido (`DetectorDeSegredos` do shared), CPF (com dígito verificador), cartão (Luhn) e texto aleatório longo (entropia; hash de commit, UUID e URLs ficam). Cada um vira `[[SEGREDO_<TIPO>_<n>]]`, com numeração estável: o mesmo histórico gera os mesmos marcadores.
+- **Restaura só o que emitiu:** marcador forjado no texto de entrada é neutralizado e nunca vira valor.
+- **Última barreira:** o `GuardaFinal` (interceptor do cliente HTTP) procura nos bytes do corpo o valor de cada chave cadastrada; se achar, **não envia**.
+- **Spring AI com a execução automática de ferramentas desligada:** o loop de ferramentas (E3) será nosso, para o proxy e os limites valerem em todo passo.
+- **Auditoria:** tabela `mascaramento` só com tipo e quantidade, nunca o valor.
+
+Testes: `ProtecaoDeSaidaTest`, `CifraEEnderecoTest` (cifra, IPs internos, formato do endereço), `ModeloProtegidoTest` (servidor falso no formato da OpenAI: o corpo que sai só tem marcadores, a resposta volta restaurada, a guarda barra quem pular o proxy, erros e nova tentativa) e `ProvedorServiceTest` (Postgres real: chave cifrada, troca de endereço, isolamento, limite).
+
 ## Segredos
-`DB_USUARIO`, `DB_SENHA`, `DISCORD_WEBHOOK_URL`, `SMTP_SENHA`, `SERVICO_TOKEN` e `CLAUDE_API_TOKEN` vêm só do `.env` da raiz `CLAUDE/` (no `.gitignore`); em produção, de Secrets. Nunca gravar senha, token nem a URL do webhook em arquivos versionados ou em notas. No banco, senhas ficam em bcrypt e tokens/códigos só como SHA-256.
+`DB_USUARIO`, `DB_SENHA`, `DISCORD_WEBHOOK_URL`, `SMTP_SENHA`, `SERVICO_TOKEN`, `AGENTE_CHAVE_MESTRA` e `CLAUDE_API_TOKEN` vêm só do `.env` da raiz `CLAUDE/` (no `.gitignore`); em produção, de Secrets. Nunca gravar senha, token nem a URL do webhook em arquivos versionados ou em notas. No banco, senhas ficam em bcrypt, tokens e códigos só como SHA-256 e chaves de IA cifradas com AES-256-GCM.
 
 ### Como pedir ao Claude (fluxo)
 **Cadastrar.** Ex.: "anota reunião sexta 15h sobre Projeto X, com Mario e Carla" ou "toda quinta às 9h me lembra da reunião X".
@@ -291,6 +320,6 @@ Testes: `EscadaDeEsperaTest` (domínio), `AcessoServiceTest` (Postgres real: esc
 **Manter atualizado.** Se aparecer novidade sobre o assunto (nova daily, ata, mudança de escopo ou algo que você ficou de ver), o Claude lista os lembretes ativos (`GET /api/lembretes?ativo=true`), acha os ligados àquele projeto (mesmo `contextoMd`/assunto) e **substitui** pelo texto atualizado com `PUT /api/lembretes/{id}` (equivale a apagar e salvar de novo, mas mantém o id), avisando o que mudou. Para tirar uma rotina: `DELETE`.
 
 ## Fora de escopo (por ora)
-Integração com Google Agenda. WhatsApp, Discord bot, IA e a PWA são as próximas entregas do [Geomis Agent](../../prompts/geomis-agent.md).
+Integração com Google Agenda. Conversa com o agente, ferramentas, Discord bot, WhatsApp e a PWA são as próximas entregas do [Geomis Agent](../../prompts/geomis-agent.md).
 
 A interface é a PWA (Next.js, em `app/pwa/`, E2 do Geomis). O app desktop [interface-grafica](../interface-grafica/README.md) não tem login e deixou de funcionar com esta api; será removido na refatoração.

@@ -36,7 +36,7 @@ Entregas, nesta ordem (cada uma funciona sozinha):
 | E0 | Migrar a api para PostgreSQL + Flyway + JPA ([spec](api-postgres.md)) | Tudo funciona igual, já no Postgres. **Feita em 04/12** |
 | E0b | Usuários e isolamento: módulo `acesso` (backend do login, §9.1) + `usuario_id` em tudo (§9.3) | Cada dado pertence a um usuário; o Messias vira o usuário ADMIN inicial e o que existe passa a ser dele. **Feita em 04/12** (backend; telas na E2) |
 | E0c | Notas de projeto no Postgres, módulo `docs` ([spec](docs-no-banco.md)) | `docs/` vira tabela `documento`, com busca sem acento, histórico e fonte única. **Feita em 04/12, antes da E0b** (backend + importação) |
-| E1 | Provedores de IA + proxy de saída (módulo `agente`) | A chave fica salva cifrada, é testada e os modelos são listados; nenhum segredo sai no conteúdo (§8.1) |
+| E1 | Provedores de IA + proxy de saída (módulo `agente`) | A chave fica salva cifrada, é testada e os modelos são listados; nenhum segredo sai no conteúdo (§8.1). **Feita em 04/12** (backend; o "Entrar com OpenRouter" por OAuth PKCE e o provedor compartilhado do admin ficam para a E2, junto com as telas) |
 | E2 | **PWA em Next.js + BFF** (§9, §9.1, §9.4): login, Usuários, Conexão, Conversa, Tarefas, Lembretes e Notas | Usar tudo pelo navegador ou instalado no celular, com login |
 | E3 | Ferramentas do agente (tarefas, lembretes, `docs/`) | "Cria uma tarefa pra…" funciona na conversa |
 | E4 | Canal **Discord** (bot) | Conversar e responder aos avisos pelo Discord |
