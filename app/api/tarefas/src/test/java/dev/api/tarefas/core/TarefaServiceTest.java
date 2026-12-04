@@ -3,7 +3,6 @@ package dev.api.tarefas.core;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.api.shared.core.ConflitoException;
 import dev.api.shared.core.DadosInvalidosException;
 import dev.api.shared.core.RecursoNaoEncontradoException;
@@ -19,25 +18,43 @@ import dev.api.tarefas.core.application.SquadService;
 import dev.api.tarefas.core.application.TarefaService;
 import dev.api.tarefas.core.domain.Prioridade;
 import dev.api.tarefas.core.domain.StatusTarefa;
-import dev.api.tarefas.infra.persistence.JdbcProjetoRepository;
-import dev.api.tarefas.infra.persistence.JdbcSquadRepository;
-import dev.api.tarefas.infra.persistence.JdbcTarefaRepository;
-import java.nio.file.Path;
+import dev.api.tarefas.PostgresDeTeste;
+import dev.api.tarefas.infra.persistence.JpaProjetoRepository;
+import dev.api.tarefas.infra.persistence.JpaSquadRepository;
+import dev.api.tarefas.infra.persistence.JpaTarefaRepository;
+import dev.api.tarefas.infra.persistence.ProjetoJpaRepository;
+import dev.api.tarefas.infra.persistence.SquadJpaRepository;
+import dev.api.tarefas.infra.persistence.TarefaJpaRepository;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.SingleConnectionDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Servicos + repositorios JDBC num SQLite temporario (sem subir o Spring). */
+/**
+ * Servicos + repositorios JPA num Postgres real (Testcontainers), com as migracoes Flyway do modulo.
+ * Sem transacao envolvendo o teste, como em producao; as tabelas sao zeradas antes de cada teste.
+ */
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(PostgresDeTeste.class)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
 class TarefaServiceTest {
-    @TempDir
-    Path dir;
+    @Autowired
+    JdbcTemplate jdbc;
+    @Autowired
+    SquadJpaRepository squadJpa;
+    @Autowired
+    ProjetoJpaRepository projetoJpa;
+    @Autowired
+    TarefaJpaRepository tarefaJpa;
 
     private Instant agora = Instant.parse("2026-11-16T12:00:00Z");
     private SquadService squads;
@@ -49,12 +66,10 @@ class TarefaServiceTest {
 
     @BeforeEach
     void preparar() {
-        var ds = new SingleConnectionDataSource("jdbc:sqlite:" + dir.resolve("t.db"), true);
-        new ResourceDatabasePopulator(new ClassPathResource("db/tarefas-schema.sql")).execute(ds);
-        JdbcClient jdbc = JdbcClient.create(ds);
-        var rs = new JdbcSquadRepository(jdbc);
-        var rp = new JdbcProjetoRepository(jdbc);
-        var rt = new JdbcTarefaRepository(jdbc, new ObjectMapper());
+        jdbc.execute("TRUNCATE tarefa, projeto, squad RESTART IDENTITY CASCADE");
+        var rs = new JpaSquadRepository(squadJpa);
+        var rp = new JpaProjetoRepository(projetoJpa);
+        var rt = new JpaTarefaRepository(tarefaJpa);
         RelogioPort relogio = new RelogioPort() {
             public Instant agora() { return agora; }
             public ZoneId fuso() { return ZoneId.of("America/Sao_Paulo"); }

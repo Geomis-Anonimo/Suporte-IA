@@ -10,29 +10,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** Rotas do modulo tarefas pela aplicacao inteira (status HTTP e corpo {"erro"}). */
-@SpringBootTest
+@SpringBootTest(properties = "lembretes.job.intervalo-ms=3600000")
 @AutoConfigureMockMvc
+@Import(PostgresDeTeste.class)
 class TarefasApiTest {
-
-    @DynamicPropertySource
-    static void banco(DynamicPropertyRegistry r) throws Exception {
-        Path db = Files.createTempFile("tarefas-api-teste", ".db");
-        r.add("spring.datasource.url", () -> "jdbc:sqlite:" + db);
-        r.add("lembretes.job.intervalo-ms", () -> "3600000");
-    }
 
     @Autowired
     MockMvc mvc;

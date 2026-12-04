@@ -1,6 +1,5 @@
 package dev.api.lembretes.infra.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.api.lembretes.core.application.AtualizarLembreteService;
 import dev.api.lembretes.core.application.ConsultarLembretesService;
 import dev.api.lembretes.core.application.CriarLembreteService;
@@ -11,15 +10,17 @@ import dev.api.lembretes.core.application.TestarLembreteService;
 import dev.api.lembretes.core.application.port.DisparoRepository;
 import dev.api.lembretes.core.application.port.LembreteRepository;
 import dev.api.lembretes.infra.jobs.LembreteScheduler;
-import dev.api.lembretes.infra.persistence.JdbcDisparoRepository;
-import dev.api.lembretes.infra.persistence.JdbcLembreteRepository;
+import dev.api.lembretes.infra.persistence.DisparoJpaRepository;
+import dev.api.lembretes.infra.persistence.JpaDisparoRepository;
+import dev.api.lembretes.infra.persistence.JpaLembreteRepository;
+import dev.api.lembretes.infra.persistence.LembreteJpaRepository;
 import dev.api.shared.core.port.NotificadorPort;
 import dev.api.shared.core.port.RelogioPort;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
@@ -31,12 +32,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class LembretesConfig {
 
     @Bean
-    LembreteRepository lembreteRepository(JdbcClient jdbc, ObjectMapper json) {
-        return new JdbcLembreteRepository(jdbc, json);
-    }
+    LembreteRepository lembreteRepository(LembreteJpaRepository jpa) { return new JpaLembreteRepository(jpa); }
 
     @Bean
-    DisparoRepository disparoRepository(JdbcClient jdbc) { return new JdbcDisparoRepository(jdbc); }
+    DisparoRepository disparoRepository(DisparoJpaRepository jpa) { return new JpaDisparoRepository(jpa); }
 
     @Bean
     MontadorAviso montadorAviso() {
@@ -76,7 +75,9 @@ public class LembretesConfig {
                 Duration.ofMinutes(janela), Duration.ofMinutes(tolerancia));
     }
 
+    /** Desligavel com lembretes.job.ativo=false (ex.: na importacao de notas, para nao avisar em dobro). */
     @Bean
+    @ConditionalOnProperty(name = "lembretes.job.ativo", havingValue = "true", matchIfMissing = true)
     LembreteScheduler lembreteScheduler(DispararLembretesVencidosService disparar) {
         return new LembreteScheduler(disparar);
     }

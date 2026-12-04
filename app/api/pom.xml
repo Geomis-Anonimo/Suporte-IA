@@ -6,7 +6,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.3.5</version>
+    <version>3.5.16</version>
     <relativePath/>
   </parent>
 
@@ -15,7 +15,9 @@
       shared     -> portas e adaptadores comuns (relogio/fuso, Discord, tratamento de erros)
       lembretes  -> dominio de lembretes (depende so de shared)
       tarefas    -> board de tarefas: squads, projetos, tarefas (depende so de shared)
+      docs       -> notas de projeto, anexos e contatos (depende so de shared)
       bootstrap  -> Spring Boot que junta os modulos e gera o jar executavel
+    Banco: PostgreSQL. Cada modulo traz as proprias migracoes Flyway em src/main/resources/db/migration/.
     Modulo novo: criar a pasta, declarar em <modules> e como dependencia do bootstrap.
   -->
   <groupId>dev.api</groupId>
@@ -28,12 +30,12 @@
     <module>shared</module>
     <module>lembretes</module>
     <module>tarefas</module>
+    <module>docs</module>
     <module>bootstrap</module>
   </modules>
 
   <properties>
     <java.version>17</java.version>
-    <sqlite-jdbc.version>3.46.1.3</sqlite-jdbc.version>
   </properties>
 
   <dependencyManagement>
@@ -50,13 +52,13 @@
       </dependency>
       <dependency>
         <groupId>dev.api</groupId>
-        <artifactId>api-tarefas</artifactId>
+        <artifactId>api-docs</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>org.xerial</groupId>
-        <artifactId>sqlite-jdbc</artifactId>
-        <version>${sqlite-jdbc.version}</version>
+        <groupId>dev.api</groupId>
+        <artifactId>api-tarefas</artifactId>
+        <version>${project.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

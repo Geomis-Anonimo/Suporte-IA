@@ -1,11 +1,13 @@
-﻿# --- Segredos e dados pessoais: NUNCA commitar ---
+# --- Segredos e dados pessoais: NUNCA commitar ---
 .env
 init.json
 
-# Notas de projeto (reunioes, dailies, contatos...) ficam so na maquina de cada pessoa.
-# Apenas o README.md explicativo de docs/ e versionado.
+# Notas de projeto: desde 04/12/2026 ficam no banco da api (modulo docs). A antiga pasta docs/ continua
+# ignorada (so o README.md explicativo e versionado), e backups/exportacoes nunca entram no git.
 docs/*
 !docs/README.md
+*.dump
+notas-*.zip
 
 # Dados e build locais
 app/api/data/

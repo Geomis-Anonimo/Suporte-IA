@@ -1,6 +1,5 @@
 package dev.api.tarefas.infra.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.api.shared.core.port.RelogioPort;
 import dev.api.tarefas.core.application.ProjetoService;
 import dev.api.tarefas.core.application.SquadService;
@@ -8,25 +7,27 @@ import dev.api.tarefas.core.application.TarefaService;
 import dev.api.tarefas.core.application.port.ProjetoRepository;
 import dev.api.tarefas.core.application.port.SquadRepository;
 import dev.api.tarefas.core.application.port.TarefaRepository;
-import dev.api.tarefas.infra.persistence.JdbcProjetoRepository;
-import dev.api.tarefas.infra.persistence.JdbcSquadRepository;
-import dev.api.tarefas.infra.persistence.JdbcTarefaRepository;
+import dev.api.tarefas.infra.persistence.JpaProjetoRepository;
+import dev.api.tarefas.infra.persistence.JpaSquadRepository;
+import dev.api.tarefas.infra.persistence.JpaTarefaRepository;
+import dev.api.tarefas.infra.persistence.ProjetoJpaRepository;
+import dev.api.tarefas.infra.persistence.SquadJpaRepository;
+import dev.api.tarefas.infra.persistence.TarefaJpaRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Modulo tarefas: liga as portas do core aos adaptadores. RelogioPort vem do modulo shared. */
 @Configuration
 public class TarefasConfig {
 
     @Bean
-    SquadRepository squadRepository(JdbcClient jdbc) { return new JdbcSquadRepository(jdbc); }
+    SquadRepository squadRepository(SquadJpaRepository jpa) { return new JpaSquadRepository(jpa); }
 
     @Bean
-    ProjetoRepository projetoRepository(JdbcClient jdbc) { return new JdbcProjetoRepository(jdbc); }
+    ProjetoRepository projetoRepository(ProjetoJpaRepository jpa) { return new JpaProjetoRepository(jpa); }
 
     @Bean
-    TarefaRepository tarefaRepository(JdbcClient jdbc, ObjectMapper json) { return new JdbcTarefaRepository(jdbc, json); }
+    TarefaRepository tarefaRepository(TarefaJpaRepository jpa) { return new JpaTarefaRepository(jpa); }
 
     @Bean
     SquadService squadService(SquadRepository s, ProjetoRepository p, TarefaRepository t) { return new SquadService(s, p, t); }

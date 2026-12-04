@@ -1,0 +1,48 @@
+package dev.api.shared.core.seguranca;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * Acha segredos de formato inconfundivel (tokens e chaves com prefixo conhecido, chave privada, URL de webhook)
+ * num texto. So padroes de alta confianca, para nao recusar texto legitimo. Nunca devolve o valor encontrado,
+ * so o tipo e a linha. Sem estado: pode ser compartilhado.
+ */
+public final class DetectorDeSegredos {
+
+    /** Onde o segredo apareceu. {@code linha} comeca em 1. */
+    public record Achado(String tipo, int linha) { }
+
+    private static final Map<String, Pattern> PADROES = new LinkedHashMap<>();
+
+    static {
+        PADROES.put("CHAVE_PRIVADA", Pattern.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----"));
+        PADROES.put("TOKEN_GITHUB", Pattern.compile("\\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})"));
+        PADROES.put("CHAVE_API", Pattern.compile("\\bsk-[A-Za-z0-9_-]{32,}"));
+        PADROES.put("CHAVE_AWS", Pattern.compile("\\bAKIA[0-9A-Z]{16}\\b"));
+        PADROES.put("TOKEN_SLACK", Pattern.compile("\\bxox[abprs]-[A-Za-z0-9-]{10,}"));
+        PADROES.put("WEBHOOK_DISCORD",
+                Pattern.compile("discord(?:app)?\\.com/api/webhooks/\\d+/[A-Za-z0-9_-]{20,}", Pattern.CASE_INSENSITIVE));
+        PADROES.put("JWT", Pattern.compile("\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"));
+    }
+
+    public List<Achado> detectar(String texto) {
+        List<Achado> achados = new ArrayList<>();
+        if (texto == null || texto.isEmpty()) return achados;
+        String[] linhas = texto.split("\n", -1);
+        for (int i = 0; i < linhas.length; i++) {
+            for (Map.Entry<String, Pattern> padrao : PADROES.entrySet()) {
+                if (padrao.getValue().matcher(linhas[i]).find()) achados.add(new Achado(padrao.getKey(), i + 1));
+            }
+        }
+        return achados;
+    }
+
+    /** Texto para mensagem de erro: tipos e linhas, nunca os valores. Ex.: "TOKEN_GITHUB na linha 3". */
+    public static String descrever(List<Achado> achados) {
+        return String.join(", ", achados.stream().map(a -> a.tipo() + " na linha " + a.linha()).toList());
+    }
+}

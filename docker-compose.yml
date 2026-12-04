@@ -1,16 +1,42 @@
 ﻿# Compose central da pasta CLAUDE: cada servico novo entra aqui como um novo "service".
 # Subir tudo: docker compose up -d --build   (variaveis vem do arquivo .env desta pasta)
+# Local e so para desenvolvimento e testes; em producao a api usa o Postgres da VPS (mesmas variaveis DB_*).
 name: claude-servicos
 
 services:
+  postgres:
+    image: postgres:17-alpine          # tag fixa; nunca latest
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: api
+      POSTGRES_USER: ${DB_USUARIO:?defina DB_USUARIO no .env}
+      POSTGRES_PASSWORD: ${DB_SENHA:?defina DB_SENHA no .env}
+      TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:5432:5432"          # so a propria maquina (para abrir no DBeaver, se quiser)
+    volumes:
+      - postgres-dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d api"]
+      interval: 5s
+      retries: 10
+
   api:
     build: ./app/api
     container_name: api
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
-      - "127.0.0.1:8080:8080"   # so acessivel na propria maquina
+      - "127.0.0.1:8080:8080"          # so acessivel na propria maquina
     environment:
       TZ: America/Sao_Paulo
+      DB_URL: jdbc:postgresql://postgres:5432/api
+      DB_USUARIO: ${DB_USUARIO:?defina DB_USUARIO no .env}
+      DB_SENHA: ${DB_SENHA:?defina DB_SENHA no .env}
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
-    volumes:
-      - ./app/api/data:/data   # SQLite de todos os modulos em app/api/data/api.db
+
+volumes:
+  postgres-dados:
