@@ -1,6 +1,6 @@
 # CLAUDE.md — Base de conhecimento de projetos
 
-Base de conhecimento pessoal: guarda o **contexto de cada projeto** (reuniões, decisões, pendências, debug) para consulta futura e uso como base RAG. As **notas ficam no banco da `api`** (módulo `docs`, PostgreSQL), acessadas pela API; o código/serviços ficam em `app/`. A antiga pasta `docs/` foi importada para o banco em 04/12/2026 e deixou de ser a fonte.
+Base de conhecimento pessoal: guarda o **contexto de cada projeto** (reuniões, decisões, pendências, debug) para consulta futura e uso como base RAG. As **notas ficam no banco da `api`** (módulo `docs`, PostgreSQL), acessadas pela API; o código/serviços ficam em `app/`. A antiga pasta `docs/` foi importada para o banco em 04/12/2026 e removida.
 
 ## Primeiro passo: dados do usuário (`init.json`)
 Os dados pessoais **não ficam neste arquivo**. Em toda conversa, leia o [`init.json`](init.json) da raiz (ignorado pelo git) e use:
@@ -25,11 +25,10 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/tarefas
 CLAUDE/
 ├── CLAUDE.md                      # este arquivo (genérico, versionado)
 ├── init.json / init.example.json  # dados do usuário (o real é local); o exemplo é o modelo
-├── docker-compose.yml             # serviços (postgres, api); .env.example -> .env
+├── docker-compose.yml             # serviços (postgres, api, pwa; evolution no perfil whatsapp); .env.example -> .env
 ├── app/                           # todo o código
 │   ├── api/                       # API Spring Boot + PostgreSQL (Flyway/JPA), multi-módulo (shared, lembretes, tarefas, docs), ver README
-│   ├── pwa/                       # a interface (PWA em Next.js com BFF), ver README
-│   └── interface-grafica/         # app desktop JavaFX antigo (sem login; parou de funcionar com a api atual), a remover
+│   └── pwa/                       # a interface (PWA em Next.js com BFF), ver README
 └── prompts/                       # prompts/especificações aprovados antes de desenvolver
 ```
 

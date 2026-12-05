@@ -2,19 +2,12 @@
 .env
 init.json
 
-# Notas de projeto: desde 04/12/2026 ficam no banco da api (modulo docs). A antiga pasta docs/ continua
-# ignorada (so o README.md explicativo e versionado), e backups/exportacoes nunca entram no git.
-docs/*
-!docs/README.md
+# Notas de projeto ficam no banco da api (modulo docs); backups e exportacoes nunca entram no git.
+/docs/
 *.dump
 notas-*.zip
 
 # Dados e build locais
-app/api/data/
 *.db
 *.db-journal
 target/
-
-# Executavel gerado por app/interface-grafica/empacotar.ps1
-/Interface Grafica/
-/Interface Grafica.lnk

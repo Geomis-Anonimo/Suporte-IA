@@ -2,8 +2,6 @@
 
 API da base CLAUDE, organizada como **monolito modular**: cada domínio é um módulo Maven independente, e todos rodam juntos num único Spring Boot, num único container e num único banco **PostgreSQL**. Módulos de domínio: **lembretes**, **tarefas** (board estilo Azure, [seção abaixo](#módulo-tarefas)), **docs** (notas de projeto, anexos e contatos, [seção abaixo](#módulo-docs)) **acesso** (login, contas e a segurança HTTP, [seção abaixo](#módulo-acesso)) e **agente** (provedores de IA e o proxy de saída, [seção abaixo](#módulo-agente)). **Toda rota exige login, e cada usuário só enxerga os próprios dados.** No módulo **lembretes**, você pede ao Claude para anotar uma reunião ou rotina, a API registra e **avisa por DM do bot do Discord** no horário combinado, com um texto em linguagem natural, os participantes e o `.md` de contexto. Spring Boot 3.5, PostgreSQL + Flyway + Spring Data JPA, arquitetura hexagonal em cada módulo, roda em Docker (não precisa de Java instalado).
 
-Decisões do refinamento original (quando ainda era só `lembretes-api`): [REFINAMENTO.md](REFINAMENTO.md).
-
 ## Módulos
 ```
 app/api/
@@ -26,7 +24,6 @@ app/api/
   agente/          # api-agente: provedores de IA (OpenRouter e compativeis com OpenAI) e o proxy de saida (rotas /api/agente)
   bootstrap/       # api-bootstrap: ApiApplication + application.properties; gera o api.jar
   scripts/         # criar-token.sh: token pessoal do Claude Code, gravado no .env sem exibir
-  data/api.db      # SQLite antigo (antes de 04/12/2026), só como backup; pode ser apagado (não versionado)
 ```
 Regras dos módulos:
 - **Um módulo de domínio depende só de `shared`, nunca de outro domínio.** O Maven garante isso: um módulo não enxerga as classes de outro sem declarar a dependência no `pom.xml`.
@@ -143,7 +140,7 @@ Squad (time, ex.: guardian)              slug = pasta docs/<time>/
  └── Projeto (ex.: guardian_whatsapp)    slug = pasta docs/<time>/projects/<projeto>/  (opcional na tarefa)
       └── Tarefa                          colunas A_FAZER, FAZENDO, BLOQUEADO, FEITO
 ```
-A tela "Tarefas" da [interface-grafica](../interface-grafica/README.md) mostra o board com arrastar e soltar. O Claude cria e move tarefas por HTTP, conforme as regras no `CLAUDE.md` da raiz.
+A tela "Tarefas" da PWA mostra o board. O Claude cria e move tarefas por HTTP, conforme as regras no `CLAUDE.md` da raiz.
 
 ### Regras
 - **`BLOQUEADO` exige `motivoBloqueio`.** Ao sair de `BLOQUEADO`, o motivo é apagado.
@@ -394,4 +391,4 @@ Testes: `ProtecaoDeSaidaTest`, `CifraEEnderecoTest` (cifra, IPs internos, format
 ## Fora de escopo (por ora)
 Integração com Google Agenda. Notificações push (E6) são a próxima entrega do [Geomis Agent](../../prompts/geomis-agent.md). Do WhatsApp ficam para depois: classificação de "importante" por IA, responder BLOQUEAR/IGNORAR ao alerta de login, enviar mensagem a terceiros (com confirmação) e pedir a senha de novo para conectar/desconectar.
 
-A interface é a PWA (Next.js, em `app/pwa/`, E2 do Geomis). O app desktop [interface-grafica](../interface-grafica/README.md) não tem login e deixou de funcionar com esta api; será removido na refatoração.
+A interface é a PWA (Next.js, em `app/pwa/`, E2 do Geomis); é o único front.
