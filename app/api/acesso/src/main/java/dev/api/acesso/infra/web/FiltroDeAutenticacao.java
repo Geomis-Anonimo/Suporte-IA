@@ -25,8 +25,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *   <li>Authorization: Bearer (sessao de login ou token pessoal) -> usuario autenticado. O usuario nunca vem de
  *       um campo da requisicao.</li>
  * </ol>
+ * Excecao: {@link #ENTRADA} (webhooks de servicos internos, como a Evolution do WhatsApp) nao passa pelo BFF nem
+ * tem usuario logado. Ali nao se exige o token de servico nem se autentica ninguem: cada rota confere o proprio
+ * segredo (cabecalho dedicado, em tempo constante) e so faz o que aquele servico pode pedir.
  */
 public class FiltroDeAutenticacao extends OncePerRequestFilter {
+    /** Prefixo das rotas de entrada de servicos internos (sem BFF e sem usuario). */
+    public static final String ENTRADA = "/api/entrada/";
     static final String CABECALHO_SERVICO = "X-Servico-Token";
     /** Autoridade de quem entrou com sessao de login (acoes criticas nao aceitam token pessoal). */
     public static final String SESSAO = "SESSAO";
@@ -44,6 +49,12 @@ public class FiltroDeAutenticacao extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
+        // o firewall do Spring Security ja recusou caminho nao normalizado ("/../", "//", "%2e") antes daqui
+        if (req.getRequestURI().substring(req.getContextPath().length()).startsWith(ENTRADA)) {
+            req.setAttribute(IpDoCliente.ATRIBUTO, req.getRemoteAddr());
+            chain.doFilter(req, res);
+            return;
+        }
         boolean doServico = !servicoToken.isEmpty() && Segredos.iguais(servicoToken, req.getHeader(CABECALHO_SERVICO));
         if (exigirServicoToken && !doServico) {
             RespostasDeErro.escrever(res, HttpServletResponse.SC_UNAUTHORIZED, "Nao autorizado");

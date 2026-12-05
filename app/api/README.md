@@ -347,10 +347,41 @@ Um bot só para a instalação inteira; cada usuário vincula a **própria** con
 
 Se o token vazar: aba **Bot → Reset Token** (o antigo para na hora), troque no `.env`/Secret e reinicie a api.
 
-Testes: `ProtecaoDeSaidaTest`, `CifraEEnderecoTest` (cifra, IPs internos, formato do endereço), `AtendimentoDiscordTest` (vínculo por código, uso único, limite de tentativas, quem não é dono é ignorado, conversa como o dono sem segredo na resposta), `BotDiscordJdaTest`, `bootstrap/ComoUsuarioApiTest` (a sessão do bot só vale durante a tarefa; conta inativa não roda), `ConversaServiceTest` (loop, limite de passos, histórico, isolamento), `bootstrap/AgenteApiTest` (api de verdade numa porta: "cria uma tarefa…" vira a tarefa no board, com o login de quem conversa), `ModeloProtegidoTest` (servidor falso no formato da OpenAI: o corpo que sai só tem marcadores, a resposta volta restaurada, a guarda barra quem pular o proxy, erros e nova tentativa) e `ProvedorServiceTest` (Postgres real: chave cifrada, troca de endereço, isolamento, limite).
+### WhatsApp (`/api/agente/whatsapp`, Evolution API)
+O Geomis entra como um **aparelho conectado** do seu WhatsApp (mesmo número, QR code), por uma [Evolution API](https://github.com/evolution-foundation/evolution-api) v2.3.8 que roda no compose, **numa rede própria e sem porta publicada**. Uma instância por usuário (`geomis-<id>`).
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/agente/whatsapp` | `{estado: CONECTADO \| AGUARDANDO_QR \| DESCONECTADO, grupoGeomisJid, grupoGeomisNome, palavrasChave}` |
+| POST | `/api/agente/whatsapp/conectar` | cria a instância (se preciso), configura o webhook e devolve `{qrcode}` (data URL PNG; nulo se já conectado) |
+| POST | `/api/agente/whatsapp/desconectar` | sai da conta e apaga a instância (204) |
+| GET | `/api/agente/whatsapp/grupos` | grupos da conta `[{jid, nome}]` (precisa estar conectado) |
+| PUT | `/api/agente/whatsapp/grupo-geomis` | `{jid, nome}`: o grupo de comandos e avisos |
+| PUT | `/api/agente/whatsapp/palavras-chave` | `{palavras}` separadas por vírgula |
+| GET / POST | `/api/agente/whatsapp/monitorados` | lista / `{jid, nome, modo?: TODAS \| IMPORTANTES, ativo?}` (409 se o chat já está na lista) |
+| PUT / DELETE | `/api/agente/whatsapp/monitorados/{id}` | altera (`nome`, `modo`, `ativo`; nulos ficam) / remove |
+| POST | `/api/entrada/whatsapp` | **webhook da Evolution** (rede interna). Sem o cabecalho `X-Webhook-Segredo` certo, 401 |
+
+- **Grupo do Geomis:** você cria um grupo só seu no WhatsApp e escolhe na tela Canais. Ali, o que **você** escrever (`fromMe`) vira pedido ao Geomis, numa conversa do canal `WHATSAPP` (aparece também na PWA). As respostas, os lembretes e os alertas chegam lá com o prefixo `[geomis] `. Para o Geomis não responder a si mesmo, é ignorada toda mensagem com esse prefixo ou com um id que ele enviou (24 h). Mensagem de **outra pessoa** no grupo é ignorada, mesmo com `[geomis]` forjado. Fora do grupo, nada vira comando.
+- **Monitorados:** padrão é **nada monitorado**. Mensagem de chat fora da lista (ou pausado) é descartada na entrada. `IMPORTANTES` alerta só com palavra-chave (sem diferença de acento e maiúscula); `TODAS` alerta qualquer mensagem. O que você mesmo escreve nesses chats não gera alerta. O grupo do Geomis não pode ser monitorado.
+- **Alerta:** "📱 Mensagem ("caiu") de Fulano no grupo X: <trecho de até 300 caracteres>", no grupo do Geomis; se o WhatsApp estiver desconectado ou sem grupo, vai por DM do Discord (`NotificadorDosCanais`, que também é o caminho dos lembretes e do alerta de login). **O texto de terceiros nunca vai para o modelo nem é gravado.** Tudo que sai passa pelo detector de segredos.
+- **Pelo agente:** ferramentas `listar_grupos_whatsapp`, `listar_monitorados`, `monitorar` e `parar_de_monitorar` (só desativa; nada é apagado). Ex.: "começa a monitorar o grupo da equipe, só o importante".
+- **Webhook:** responde 200 na hora e trata numa fila (a Evolution reenvia o que demora); o mesmo id de mensagem só é tratado uma vez. As rotas `/api/entrada/**` são a única exceção ao token de serviço e ao login (`FiltroDeAutenticacao.ENTRADA`): cada uma confere o próprio segredo.
+- **Evolution endurecida** (compose): tag e digest fixos; `SERVER_DISABLE_MANAGER`/`SERVER_DISABLE_DOCS`; métricas e telemetria desligadas; não guarda mensagens, contatos, conversas nem histórico (só a sessão); não marca como lida, não fica "online", não baixa histórico; Postgres próprio (`evolution-postgres`), sem acesso ao banco da api nem à PWA; `cap_drop: ALL`; **sem log** (a v2.3.8 escreve o conteúdo de cada mensagem recebida no console); não sobe sem `EVOLUTION_API_KEY` de 32+ caracteres (a imagem tem uma chave padrão conhecida).
+
+**Ligar o WhatsApp (local):**
+1. No `.env` da raiz, gere `EVOLUTION_API_KEY`, `EVOLUTION_WEBHOOK_SEGREDO` e `EVOLUTION_DB_SENHA` (cada um com `openssl rand -hex 32`).
+2. `docker compose --profile whatsapp up -d` (sobe `evolution` e `evolution-postgres`; a api já aponta para `http://evolution:8080`).
+3. Na PWA, **Canais → Conectar**. No celular: WhatsApp → **Aparelhos conectados → Conectar aparelho** e leia o QR. Atualize a página.
+4. Crie um grupo só seu no WhatsApp (ex.: "Geomis") e escolha em **Grupo do Geomis**. Mande "oi" lá: a resposta chega com `[geomis]`.
+5. Em **Monitorados**, escolha os grupos e o modo; ajuste as **palavras-chave**.
+
+Em produção (Kubernetes): a Evolution é um Deployment sem Service exposto fora do namespace, com NetworkPolicy deixando só a api falar com ela (e ela só com a api e a internet); os três segredos vêm de um Secret.
+
+Testes: `ProtecaoDeSaidaTest`, `CifraEEnderecoTest` (cifra, IPs internos, formato do endereço), `EntradaWhatsappTest` (comando só do dono no grupo do Geomis, anti-loop, terceiro forjando o prefixo, monitorados e modos, alerta sem segredo, queda para o Discord, isolamento), `RecebedorWhatsappTest` (formato do webhook), `bootstrap/SegurancaApiTest` (webhook só com o segredo), `AtendimentoDiscordTest` (vínculo por código, uso único, limite de tentativas, quem não é dono é ignorado, conversa como o dono sem segredo na resposta), `BotDiscordJdaTest`, `bootstrap/ComoUsuarioApiTest` (a sessão do bot só vale durante a tarefa; conta inativa não roda), `ConversaServiceTest` (loop, limite de passos, histórico, isolamento), `bootstrap/AgenteApiTest` (api de verdade numa porta: "cria uma tarefa…" vira a tarefa no board, com o login de quem conversa), `ModeloProtegidoTest` (servidor falso no formato da OpenAI: o corpo que sai só tem marcadores, a resposta volta restaurada, a guarda barra quem pular o proxy, erros e nova tentativa) e `ProvedorServiceTest` (Postgres real: chave cifrada, troca de endereço, isolamento, limite).
 
 ## Segredos
-`DB_USUARIO`, `DB_SENHA`, `DISCORD_BOT_TOKEN`, `SMTP_SENHA`, `SERVICO_TOKEN`, `AGENTE_CHAVE_MESTRA` e `CLAUDE_API_TOKEN` vêm só do `.env` da raiz `CLAUDE/` (no `.gitignore`); em produção, de Secrets. Nunca gravar senha nem token em arquivos versionados ou em notas. No banco, senhas ficam em bcrypt, tokens e códigos só como SHA-256 e chaves de IA cifradas com AES-256-GCM.
+`DB_USUARIO`, `DB_SENHA`, `DISCORD_BOT_TOKEN`, `EVOLUTION_API_KEY`, `EVOLUTION_WEBHOOK_SEGREDO`, `EVOLUTION_DB_SENHA`, `SMTP_SENHA`, `SERVICO_TOKEN`, `AGENTE_CHAVE_MESTRA` e `CLAUDE_API_TOKEN` vêm só do `.env` da raiz `CLAUDE/` (no `.gitignore`); em produção, de Secrets. Nunca gravar senha nem token em arquivos versionados ou em notas. No banco, senhas ficam em bcrypt, tokens e códigos só como SHA-256 e chaves de IA cifradas com AES-256-GCM.
 
 ### Como pedir ao Claude (fluxo)
 **Cadastrar.** Ex.: "anota reunião sexta 15h sobre Projeto X, com Mario e Carla" ou "toda quinta às 9h me lembra da reunião X".
@@ -361,6 +392,6 @@ Testes: `ProtecaoDeSaidaTest`, `CifraEEnderecoTest` (cifra, IPs internos, format
 **Manter atualizado.** Se aparecer novidade sobre o assunto (nova daily, ata, mudança de escopo ou algo que você ficou de ver), o Claude lista os lembretes ativos (`GET /api/lembretes?ativo=true`), acha os ligados àquele projeto (mesmo `contextoMd`/assunto) e **substitui** pelo texto atualizado com `PUT /api/lembretes/{id}` (equivale a apagar e salvar de novo, mas mantém o id), avisando o que mudou. Para tirar uma rotina: `DELETE`.
 
 ## Fora de escopo (por ora)
-Integração com Google Agenda. WhatsApp (E5) e notificações push (E6) são as próximas entregas do [Geomis Agent](../../prompts/geomis-agent.md).
+Integração com Google Agenda. Notificações push (E6) são a próxima entrega do [Geomis Agent](../../prompts/geomis-agent.md). Do WhatsApp ficam para depois: classificação de "importante" por IA, responder BLOQUEAR/IGNORAR ao alerta de login, enviar mensagem a terceiros (com confirmação) e pedir a senha de novo para conectar/desconectar.
 
 A interface é a PWA (Next.js, em `app/pwa/`, E2 do Geomis). O app desktop [interface-grafica](../interface-grafica/README.md) não tem login e deixou de funcionar com esta api; será removido na refatoração.

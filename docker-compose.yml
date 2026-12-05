@@ -51,6 +51,12 @@ services:
       SMTP_SENHA: ${SMTP_SENHA:-}
       # Cifra as chaves de IA no banco. Sem ela o agente fica desligado (503).
       AGENTE_CHAVE_MESTRA: ${AGENTE_CHAVE_MESTRA:-}
+      # WhatsApp (perfil "whatsapp"). Vazios: o WhatsApp fica desligado na api.
+      EVOLUTION_URL: http://evolution:8080
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
+      EVOLUTION_WEBHOOK_URL: http://api:8080/api/entrada/whatsapp
+      EVOLUTION_WEBHOOK_SEGREDO: ${EVOLUTION_WEBHOOK_SEGREDO:-}
+    networks: [default, whatsapp]
 
   # PWA (Next.js) com BFF: o unico que o navegador acessa. Chama a api pela rede interna do compose.
   pwa:
@@ -69,5 +75,88 @@ services:
       # "x-forwarded-for" no Ingress). Vazio = nao confia em cabecalho nenhum.
       CABECALHO_IP: ${CABECALHO_IP:-}
 
+  # ---- WhatsApp (E5): so sobe com  docker compose --profile whatsapp up -d
+  # Evolution API numa rede propria ("whatsapp"): sem porta publicada, sem acesso ao Postgres da api nem a PWA.
+  # So a api fala com ela (e ela so chama o webhook da api).
+  evolution:
+    profiles: [whatsapp]
+    # tag e digest fixos (v2.3.8: posterior a CVE-2026-91997, que afeta ate a 2.3.7). Antes de atualizar, ler as
+    # security advisories do repositorio evolution-foundation/evolution-api.
+    image: evoapicloud/evolution-api:v2.3.8@sha256:b2712c06caf333c7a7ade3bbbdd25f70c32abb74537ec75f786c24c99675deb3
+    container_name: evolution
+    restart: unless-stopped
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+    networks: [whatsapp]
+    # a v2.3.8 escreve o conteudo de cada mensagem recebida no console: sem log, para o texto de terceiros nao
+    # ficar gravado no disco (para depurar, troque temporariamente por json-file e volte depois)
+    logging:
+      driver: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # sem a chave forte, nem sobe (a imagem tem uma chave padrao conhecida)
+    entrypoint: ["/bin/bash", "-c", "[ $${#AUTHENTICATION_API_KEY} -ge 32 ] || { echo 'defina EVOLUTION_API_KEY (32+ caracteres)' >&2; exit 1; }; . ./Docker/scripts/deploy_database.sh && npm run start:prod"]
+    environment:
+      TZ: America/Sao_Paulo
+      SERVER_URL: http://evolution:8080
+      SERVER_PORT: "8080"
+      SERVER_DISABLE_MANAGER: "true"
+      SERVER_DISABLE_DOCS: "true"
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-}
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "false"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_SENHA:-}@evolution-postgres:5432/evolution?schema=evolution_api
+      DATABASE_CONNECTION_CLIENT_NAME: geomis
+      # guarda so a instancia (a sessao do WhatsApp); nada de mensagens, contatos, conversas ou historico
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      DATABASE_SAVE_MESSAGE_UPDATE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      DATABASE_SAVE_DATA_LABELS: "false"
+      DATABASE_SAVE_DATA_HISTORIC: "false"
+      DATABASE_SAVE_IS_ON_WHATSAPP: "false"
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      PROMETHEUS_METRICS: "false"
+      TELEMETRY_ENABLED: "false"
+      WEBSOCKET_ENABLED: "false"
+      WEBHOOK_GLOBAL_ENABLED: "false"
+      CHATWOOT_ENABLED: "false"
+      OPENAI_ENABLED: "false"
+      S3_ENABLED: "false"
+      DEL_INSTANCE: "false"
+      LOG_LEVEL: ERROR,WARN
+      LOG_BAILEYS: error
+      CONFIG_SESSION_PHONE_CLIENT: Geomis
+      CONFIG_SESSION_PHONE_NAME: Chrome
+    volumes:
+      - evolution-instancias:/evolution/instances
+
+  evolution-postgres:
+    profiles: [whatsapp]
+    image: postgres:17-alpine
+    container_name: evolution-postgres
+    restart: unless-stopped
+    networks: [whatsapp]
+    environment:
+      POSTGRES_DB: evolution
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_DB_SENHA:-}
+      TZ: America/Sao_Paulo
+    volumes:
+      - evolution-postgres-dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution"]
+      interval: 5s
+      retries: 10
+
+networks:
+  default:
+  whatsapp:
+
 volumes:
   postgres-dados:
+  evolution-instancias:
+  evolution-postgres-dados:

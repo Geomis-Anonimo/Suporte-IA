@@ -40,7 +40,7 @@ Entregas, nesta ordem (cada uma funciona sozinha):
 | E2 | **PWA em Next.js + BFF** (§9, §9.1, §9.4): login, Usuários, Conexão, Conversa, Tarefas, Lembretes e Notas | Usar tudo pelo navegador ou instalado no celular, com login. **Feita em 05/12** (todas as telas; ficam para depois: streaming, OAuth PKCE do OpenRouter, provedor compartilhado do admin, arrastar cartões e "baixar meus dados") |
 | E3 | Ferramentas do agente (tarefas, lembretes, `docs/`) | "Cria uma tarefa pra…" funciona na conversa. **Feita em 04/12** (backend: conversas, loop de até 8 passos, 8 ferramentas via rotas da api com o login de quem conversa; a tela Conversa e o streaming vêm na E2) |
 | E4 | Canal **Discord** (bot) | Conversar e responder aos avisos pelo Discord. **Feita em 05/12** (código e testes; ligar depende do token do bot, ver README da api; os botões "Feito/Adiar/Abrir" ficam para depois) |
-| E5 | Canal **WhatsApp** (Evolution) + tela Canais | Conectar por QR na PWA, monitorar mensagens e receber o alerta de "importante" no grupo do Geomis |
+| E5 | Canal **WhatsApp** (Evolution) + tela Canais | Conectar por QR na PWA, monitorar mensagens e receber o alerta de "importante" no grupo do Geomis. **Feita em 05/12** (falta só ler o QR; pendências na §7.2) |
 | E6 | **Notificações push** (FCM, §9.2) | Alertas e lembretes chegando como notificação no celular |
 
 ## 2. Contexto e restrições
@@ -220,6 +220,13 @@ As ferramentas **chamam as rotas REST da própria api via HTTP local**, o que re
 - **Multiusuário (§9.3):** o bot é um só. Ele atende a quem vinculou o próprio ID do Discord no perfil e direciona cada mensagem ao ecossistema daquele usuário.
 
 ### 7.2 WhatsApp (E5)
+> **Implementado em 05/12/2026** (código, testes e teste real contra a Evolution v2.3.8 até o QR code; ler o QR depende do Messias). Conferido no código da própria imagem (a documentação oficial tem formatos desatualizados). Diferenças em relação ao texto abaixo:
+> - **Versão:** `evoapicloud/evolution-api:v2.3.8` com digest fixo (a CVE-2026-91997 afeta até a 2.3.7). Variáveis reais: `DATABASE_SAVE_DATA_*` (só `INSTANCE=true`), `SERVER_DISABLE_MANAGER`, `PROMETHEUS_METRICS=false`, `TELEMETRY_ENABLED=false`. A Evolution exige Postgres: tem um **próprio** (`evolution-postgres`), numa rede `whatsapp` separada. **Sem log** no container: a v2.3.8 escreve o texto de cada mensagem recebida no console.
+> - **Webhook em `POST /api/entrada/whatsapp`** (não `/api/agente/canais/...`): `/api/entrada/**` é o prefixo genérico de webhooks internos, isento do token de serviço e do login, e cada rota confere o próprio segredo. O segredo vai no cabeçalho `X-Webhook-Segredo` (campo `headers` do `/webhook/set`).
+> - **Configuração** em `whatsapp_config` (grupo do Geomis e palavras-chave por usuário), não em `agente_config`. Ids das mensagens enviadas ficam **em memória** por 24 h (o prefixo `[geomis]` cobre depois de reiniciar).
+> - **Alerta não é gravado** (nem remetente/trecho): vai direto ao grupo do Geomis ou, sem ele, à DM do Discord.
+> - `parar_de_monitorar` só desativa (regra "sem exclusões"); há também `listar_grupos_whatsapp`.
+> - **Pendente:** classificação por IA, `enviar_whatsapp` a terceiros com confirmação, resposta BLOQUEAR/IGNORAR ao alerta de login, senha de novo para conectar/desconectar, Evolution no health check.
 - **Serviço `evolution` no `docker-compose.yml`:**
   - imagem oficial com **tag fixa** numa versão corrigida (a CVE-2026-91997 afeta até a 2.3.7; confirmar a versão corrigida);
   - **sem `ports:` publicados**: só a rede interna do compose. A `api` fala com ela por `http://evolution:<porta>`;

@@ -114,3 +114,20 @@ export type Usuario = {
 export type IpBloqueado = { ip: string; motivo: string; bloqueadoEm: string };
 
 export type EstadoDiscord = { botLigado: boolean; nomeDoBot: string | null; vinculado: boolean };
+
+export type SituacaoWhatsapp = {
+  estado: "CONECTADO" | "AGUARDANDO_QR" | "DESCONECTADO";
+  grupoGeomisJid: string | null;
+  grupoGeomisNome: string | null;
+  palavrasChave: string;
+};
+export type GrupoWhatsapp = { jid: string; nome: string };
+export type Monitorado = {
+  id: number;
+  jid: string;
+  nome: string;
+  tipo: "GRUPO" | "CONTATO";
+  modo: "TODAS" | "IMPORTANTES";
+  ativo: boolean;
+  criadoEm: string;
+};

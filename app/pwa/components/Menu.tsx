@@ -4,7 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { sairDaConta } from "@/app/(app)/acoes";
 
-type Item = { href: "/conversa" | "/tarefas" | "/lembretes" | "/notas" | "/conexao" | "/perfil" | "/usuarios"; rotulo: string };
+type Item = {
+  href: "/conversa" | "/tarefas" | "/lembretes" | "/notas" | "/canais" | "/conexao" | "/perfil" | "/usuarios";
+  rotulo: string;
+};
 
 /** Menu lateral no computador, barra inferior no celular (ver globals.css). */
 export function Menu({ nome, admin }: { nome: string; admin: boolean }) {
@@ -14,6 +17,7 @@ export function Menu({ nome, admin }: { nome: string; admin: boolean }) {
     { href: "/tarefas", rotulo: "Tarefas" },
     { href: "/lembretes", rotulo: "Lembretes" },
     { href: "/notas", rotulo: "Notas" },
+    { href: "/canais", rotulo: "Canais" },
     { href: "/conexao", rotulo: "Conexão" },
     { href: "/perfil", rotulo: "Perfil" },
     ...(admin ? [{ href: "/usuarios" as const, rotulo: "Usuários" }] : []),

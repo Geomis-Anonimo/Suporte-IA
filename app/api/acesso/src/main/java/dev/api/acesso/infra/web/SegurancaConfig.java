@@ -20,7 +20,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * Regras de acesso da api inteira. Sem estado no servidor (cada requisicao traz o Bearer), sem CSRF (nao ha
  * cookie de sessao na api; o cookie fica no BFF), sem formulario nem Basic.
  * <ul>
- *   <li>publico: so os passos do login e do primeiro acesso;</li>
+ *   <li>publico: so os passos do login e do primeiro acesso, e os webhooks internos em /api/entrada/** (cada um
+ *       confere o proprio segredo);</li>
  *   <li>/api/admin/**: ADMIN com sessao de login (token pessoal nao vale);</li>
  *   <li>trocar senha, criar token pessoal e excluir a conta: so com sessao de login;</li>
  *   <li>o resto: qualquer usuario autenticado (sessao ou token pessoal).</li>
@@ -52,6 +53,8 @@ public class SegurancaConfig {
                         .requestMatchers(HttpMethod.POST, "/api/acesso/login", "/api/acesso/codigo",
                                 "/api/acesso/primeiro-acesso", "/api/acesso/definir-senha").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // webhooks internos: a propria rota confere o segredo dela (ver FiltroDeAutenticacao)
+                        .requestMatchers(HttpMethod.POST, FiltroDeAutenticacao.ENTRADA + "**").permitAll()
                         .requestMatchers("/api/admin/**").access(adminComSessao)
                         .requestMatchers(HttpMethod.PUT, "/api/conta/senha").hasAuthority(FiltroDeAutenticacao.SESSAO)
                         .requestMatchers(HttpMethod.POST, "/api/conta/tokens").hasAuthority(FiltroDeAutenticacao.SESSAO)

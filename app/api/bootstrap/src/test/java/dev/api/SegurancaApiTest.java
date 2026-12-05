@@ -76,6 +76,25 @@ class SegurancaApiTest {
                 .andExpect(jsonPath("$.mensagem").value("Se o e-mail estiver cadastrado, enviamos um codigo."));
     }
 
+    /** Webhook do WhatsApp: sem BFF e sem usuario, mas so com o segredo dele; nao abre nenhuma outra rota. */
+    @Test
+    void webhookDoWhatsappSoComOSegredo() throws Exception {
+        String evento = "{\"event\":\"connection.update\",\"instance\":\"geomis-1\",\"data\":{}}";
+        semNada().perform(post("/api/entrada/whatsapp").contentType(MediaType.APPLICATION_JSON).content(evento))
+                .andExpect(status().isUnauthorized());
+        semNada().perform(post("/api/entrada/whatsapp").contentType(MediaType.APPLICATION_JSON).content(evento)
+                        .header("X-Webhook-Segredo", "segredo-errado-com-o-mesmo-tamanho-de-antes-0123456"))
+                .andExpect(status().isUnauthorized());
+        semNada().perform(post("/api/entrada/whatsapp").contentType(MediaType.APPLICATION_JSON).content(evento)
+                        .header("X-Webhook-Segredo", "segredo-do-webhook-so-para-os-testes-0123456789"))
+                .andExpect(status().isOk());
+        // o segredo do webhook nao vale como login em lugar nenhum
+        semNada().perform(get("/api/agente/whatsapp").header("X-Webhook-Segredo", "segredo-do-webhook-so-para-os-testes-0123456789"))
+                .andExpect(status().isUnauthorized());
+        ApiDeTeste.mvc(contexto, seguranca, null).perform(get("/api/agente/whatsapp/monitorados"))
+                .andExpect(status().isUnauthorized());
+    }
+
     @Test
     void adminSoComSessaoDeLoginENuncaComTokenPessoal() throws Exception {
         String tokenAdmin = token(Papel.ADMIN);

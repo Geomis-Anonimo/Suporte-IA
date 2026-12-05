@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
@@ -75,7 +76,22 @@ public class FerramentasDaApi implements ExecutorDeFerramentas {
                       "squad":{"type":"string","description":"slug do time, opcional"}}}"""),
             new Ferramenta("ler_nota", "Le uma nota inteira pelo caminho (ex.: guardian/projects/x/README.md).",
                     """
-                    {"type":"object","required":["caminho"],"properties":{"caminho":{"type":"string"}}}"""));
+                    {"type":"object","required":["caminho"],"properties":{"caminho":{"type":"string"}}}"""),
+            new Ferramenta("listar_grupos_whatsapp", "Lista os grupos do WhatsApp do usuario (jid e nome), para escolher o que monitorar.",
+                    """
+                    {"type":"object","properties":{}}"""),
+            new Ferramenta("listar_monitorados", "Lista os grupos e contatos do WhatsApp que o Geomis monitora (id, jid, nome, modo, ativo).",
+                    """
+                    {"type":"object","properties":{}}"""),
+            new Ferramenta("monitorar", "Passa a monitorar um grupo ou contato do WhatsApp e avisar o usuario.",
+                    """
+                    {"type":"object","required":["jid","nome"],"properties":{
+                      "jid":{"type":"string","description":"use listar_grupos_whatsapp; ex.: 1203...@g.us"},
+                      "nome":{"type":"string"},
+                      "modo":{"type":"string","enum":["TODAS","IMPORTANTES"],"description":"IMPORTANTES (padrao): so mensagens com palavras-chave"}}}"""),
+            new Ferramenta("parar_de_monitorar", "Para de monitorar um grupo ou contato (desativa; da para reativar na tela Canais).",
+                    """
+                    {"type":"object","required":["id"],"properties":{"id":{"type":"integer","description":"use listar_monitorados"}}}"""));
 
     private final ObjectMapper json;
     private final Environment ambiente;
@@ -123,6 +139,14 @@ public class FerramentasDaApi implements ExecutorDeFerramentas {
             case "buscar_notas" -> get("/api/docs", comLimite(parametros(args, "busca", "squad")), credencial,
                     "Buscou nas notas");
             case "ler_nota" -> get("/api/docs/por-caminho", parametros(args, "caminho"), credencial, "Leu uma nota");
+            case "listar_grupos_whatsapp" -> get("/api/agente/whatsapp/grupos", Map.of(), credencial, "Consultou os grupos do WhatsApp");
+            case "listar_monitorados" -> get("/api/agente/whatsapp/monitorados", Map.of(), credencial, "Consultou os monitorados");
+            case "monitorar" -> post("/api/agente/whatsapp/monitorados", campos(args, "jid", "nome", "modo"), credencial,
+                    r -> "Passou a monitorar " + r.path("nome").asText() + " (" + r.path("modo").asText() + ")");
+            case "parar_de_monitorar" -> args.path("id").canConvertToLong()
+                    ? enviar(HttpMethod.PUT, "/api/agente/whatsapp/monitorados/" + args.path("id").asLong(),
+                    json.createObjectNode().put("ativo", false), credencial, r -> "Parou de monitorar " + r.path("nome").asText())
+                    : erro(chamada.nome(), "id do monitorado invalido");
             default -> erro(chamada.nome(), "ferramenta desconhecida");
         };
     }
@@ -139,7 +163,12 @@ public class FerramentasDaApi implements ExecutorDeFerramentas {
 
     private Resultado post(String caminho, ObjectNode corpo, String credencial,
                            java.util.function.Function<JsonNode, String> resumo) {
-        return http.post()
+        return enviar(HttpMethod.POST, caminho, corpo, credencial, resumo);
+    }
+
+    private Resultado enviar(HttpMethod metodo, String caminho, ObjectNode corpo, String credencial,
+                             java.util.function.Function<JsonNode, String> resumo) {
+        return http.method(metodo)
                 .uri(base() + caminho)
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(h -> cabecalhos(h, credencial))

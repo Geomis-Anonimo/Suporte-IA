@@ -1,5 +1,6 @@
 package dev.api.agente.presentation.controller;
 
+import dev.api.agente.core.application.port.WhatsappGateway.WhatsappIndisponivelException;
 import dev.api.agente.core.application.ErroDoProvedorException;
 import dev.api.agente.core.application.LimiteDeUsoException;
 import dev.api.agente.core.application.SegredoNoEnvioException;
@@ -21,6 +22,11 @@ public class AgenteExceptionHandler {
 
     @ExceptionHandler(ErroDoProvedorException.class)
     ResponseEntity<Map<String, String>> provedor(ErroDoProvedorException e) {
+        return erro(HttpStatus.BAD_GATEWAY, e.getMessage());
+    }
+
+    @ExceptionHandler(WhatsappIndisponivelException.class)
+    ResponseEntity<Map<String, String>> whatsapp(WhatsappIndisponivelException e) {
         return erro(HttpStatus.BAD_GATEWAY, e.getMessage());
     }
 
