@@ -134,3 +134,32 @@ label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.9rem; color: var
 /* utilitarios (no lugar de style="" inline, que o CSP bloqueia) */
 .largo { width: 100%; }
 label.em-linha { margin: 0; }
+
+/* ---- telas de cadastro e listas */
+h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
+.grade { display: grid; gap: 0.75rem; }
+.lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.lista li { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); padding: 0.75rem; }
+.acoes-linha { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
+.acoes-linha form { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.acoes-linha input, .acoes-linha select { width: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.chip { font-size: 0.75rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--fundo); border: 1px solid var(--borda); }
+.abas { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.abas a { padding: 0.3rem 0.75rem; border-radius: 999px; border: 1px solid var(--borda); text-decoration: none; color: var(--texto); }
+.abas a[aria-current="page"] { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
+.segredo { word-break: break-all; user-select: all; }
+.markdown { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; font-size: 0.9rem; }
+details.cartao summary { cursor: pointer; font-weight: 600; }
+
+/* ---- board de tarefas: 4 colunas no computador, uma embaixo da outra no celular */
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; align-items: start; }
+.coluna { background: var(--fundo); border: 1px solid var(--borda); border-radius: var(--raio); padding: 0.5rem; }
+.coluna h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+.tarefa { background: var(--superficie); border: 1px solid var(--borda); border-left: 4px solid var(--borda); border-radius: var(--raio); padding: 0.5rem; margin-bottom: 0.5rem; }
+.tarefa.ALTA { border-left-color: var(--perigo); }
+.tarefa.MEDIA { border-left-color: #d9a400; }
+.tarefa.FEITO .titulo-tarefa { text-decoration: line-through; color: var(--texto-fraco); }
+.titulo-tarefa { font-weight: 600; }
+@media (max-width: 900px) { .board { grid-template-columns: 1fr; } }

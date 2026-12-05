@@ -42,7 +42,14 @@ Navegador ──HTTPS──> Next.js (telas + BFF) ──rede interna──> api
 |---|---|---|
 | Entrar, código, primeiro acesso | `/entrar`, `/entrar/codigo`, `/primeiro-acesso` | pronta |
 | Conversa (inicial) | `/conversa` | pronta (sem streaming ainda) |
-| Tarefas, Lembretes, Notas, Conexão, Perfil, Usuários | `/tarefas`, … | próxima entrega |
+| Tarefas | `/tarefas?squad=` | pronta: board por squad (Feito dos últimos 14 dias), criar tarefa e squad, mover pelo cartão (sem arrastar ainda) |
+| Lembretes | `/lembretes` | pronta: listar, criar (única, diária, semanal, mensal), testar envio, excluir |
+| Notas | `/notas`, `/notas?q=`, `/notas/{id}` | pronta: busca, árvore, ver, editar (com versão: 409 se mudou), lixeira, criar |
+| Conexão | `/conexao` | pronta: provedores (OpenRouter e personalizado), chave cifrada, modelo (lista do OpenRouter), testar, ativar |
+| Perfil | `/perfil` | pronta: trocar senha, sessões, aparelhos confiáveis, tokens pessoais (valor mostrado uma vez), excluir conta (lógica) |
+| Usuários (admin) | `/usuarios` | pronta: criar, ativar/desativar, zerar tentativas, encerrar sessões, IPs bloqueados. Exige login com senha (token pessoal não administra) |
+
+Ainda faltam: streaming na Conversa, "Entrar com OpenRouter" (OAuth PKCE), arrastar cartões e "baixar meus dados".
 
 ## Estrutura
 ```
@@ -53,8 +60,11 @@ lib/sessao.ts            cookies da sessao e api() como o usuario logado (server
 lib/cliente.ts           nomes dos cookies e IP do cliente (usado pelo proxy e pela sessao)
 lib/tipos.ts             formatos das respostas da api
 app/(entrada)/           telas de login + acoes.ts (Server Actions)
-app/(app)/               telas logadas (layout confere a sessao na api) + acoes
-components/              Menu, Chat, Formularios, RegistrarServiceWorker
+app/(app)/               telas logadas (layout confere a sessao na api); cada tela com seu acoes.ts
+lib/acao.ts              executar() das Server Actions (erro da api vira mensagem) e leitura do formulario
+lib/formato.ts           datas e nomes de status
+components/              Menu, Chat, Formularios, FormAcao (form + Server Action), CartaoTarefa, FormLembrete,
+                         FormProvedor, RegistrarServiceWorker
 public/sw.js             service worker (so icones)
 ```
 
