@@ -64,6 +64,20 @@ export async function revogarToken(_: Estado, form: FormData): Promise<Estado> {
   }, "Token revogado.");
 }
 
+/** Codigo de uso unico (10 min) para mandar ao bot por DM; aparece uma vez so (campo dado). */
+export async function gerarCodigoDiscord(): Promise<Estado> {
+  return executar("/perfil", async () => {
+    const r = await api<{ codigo: string }>("/api/agente/discord/codigo", { metodo: "POST" });
+    return `vincular ${r.codigo}`;
+  }, "Código gerado (vale 10 minutos).");
+}
+
+export async function desvincularDiscord(): Promise<Estado> {
+  return executar("/perfil", async () => {
+    await api("/api/agente/discord", { metodo: "DELETE" });
+  }, "Discord desvinculado: o bot não fala mais com você.");
+}
+
 /** Exclusao logica (LGPD): a conta para de entrar e os dados ficam guardados. */
 export async function excluirConta(_: Estado, form: FormData): Promise<Estado> {
   const senhaAtual = form.get("senhaAtual");

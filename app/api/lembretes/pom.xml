@@ -11,7 +11,7 @@
 
   <artifactId>api-lembretes</artifactId>
   <name>api :: lembretes</name>
-  <description>Modulo de lembretes: reunioes/rotinas com aviso no Discord (rotas /api/lembretes)</description>
+  <description>Modulo de lembretes: reunioes/rotinas com aviso (DM do bot do Discord) (rotas /api/lembretes)</description>
 
   <dependencies>
     <dependency>

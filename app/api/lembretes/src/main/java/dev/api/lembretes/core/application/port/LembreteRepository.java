@@ -18,7 +18,10 @@ public interface LembreteRepository {
     List<Lembrete> listar(Boolean ativo);
 
     /** Agendador (todos os usuarios): ativos cujo proximo disparo e menor ou igual a {@code limite}. */
-    List<Lembrete> buscarComDisparoAte(Instant limite);
+    List<Vencido> buscarComDisparoAte(Instant limite);
+
+    /** Lembrete vencido e o dono dele (para quem vai o aviso). */
+    record Vencido(long usuarioId, Lembrete lembrete) { }
 
     /** Agendador (todos os usuarios): grava so a proxima ocorrencia e se continua ativo. */
     void atualizarAgenda(Lembrete lembrete);

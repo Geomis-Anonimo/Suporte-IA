@@ -64,7 +64,7 @@ public class FiltroDeAutenticacao extends OncePerRequestFilter {
         }
     }
 
-    private static UsernamePasswordAuthenticationToken autenticacao(Autenticado a) {
+    static UsernamePasswordAuthenticationToken autenticacao(Autenticado a) {
         List<GrantedAuthority> autoridades = new ArrayList<>();
         autoridades.add(new SimpleGrantedAuthority("ROLE_" + a.papel().name()));
         if (a.viaSessao()) autoridades.add(new SimpleGrantedAuthority(SESSAO));

@@ -11,7 +11,7 @@
 
   <artifactId>api-shared</artifactId>
   <name>api :: shared</name>
-  <description>Portas e adaptadores comuns: relogio/fuso, notificacao no Discord, tratamento de erros HTTP</description>
+  <description>Portas e adaptadores comuns: relogio/fuso, detector de segredos, tratamento de erros HTTP</description>
 
   <dependencies>
     <dependency>

@@ -36,7 +36,8 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/api
       DB_USUARIO: ${DB_USUARIO:?defina DB_USUARIO no .env}
       DB_SENHA: ${DB_SENHA:?defina DB_SENHA no .env}
-      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      # Bot do Discord (conversa e avisos por DM). Vazio: o bot fica desligado.
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
       # Login. Local, a api fica so em 127.0.0.1 e ainda nao ha o BFF (Next): o token de servico fica desligado.
       # Em producao ACESSO_EXIGIR_SERVICO_TOKEN nao e definido (padrao true) e SERVICO_TOKEN vem de um Secret.
       ACESSO_EXIGIR_SERVICO_TOKEN: "false"

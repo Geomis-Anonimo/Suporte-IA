@@ -8,6 +8,7 @@ import dev.api.lembretes.core.application.DispararLembretesVencidosService;
 import dev.api.lembretes.core.application.MontadorAviso;
 import dev.api.lembretes.core.application.port.DisparoRepository;
 import dev.api.lembretes.core.application.port.LembreteRepository;
+import dev.api.lembretes.core.application.port.LembreteRepository.Vencido;
 import dev.api.shared.core.port.NotificadorPort;
 import dev.api.shared.core.port.RelogioPort;
 import dev.api.lembretes.core.domain.Lembrete;
@@ -46,15 +47,16 @@ class DispararLembretesVencidosServiceTest {
             public Lembrete salvar(Lembrete l) { banco.removeIf(x -> x.id().equals(l.id())); banco.add(l); return l; }
             public Optional<Lembrete> buscarPorId(long id) { return banco.stream().filter(x -> x.id() == id).findFirst(); }
             public List<Lembrete> listar(Boolean ativo) { return List.copyOf(banco); }
-            public List<Lembrete> buscarComDisparoAte(Instant limite) {
+            public List<Vencido> buscarComDisparoAte(Instant limite) {
                 return banco.stream().filter(l -> l.ativo() && l.proximoDisparo() != null
-                        && !l.proximoDisparo().isAfter(limite)).toList();
+                        && !l.proximoDisparo().isAfter(limite)).map(l -> new Vencido(7L, l)).toList();
             }
             public void atualizarAgenda(Lembrete l) { salvar(l); }
             public boolean remover(long id) { return banco.removeIf(x -> x.id() == id); }
         };
         DisparoRepository disparos = (id, oc, em, st, det) -> status.add(st);
-        NotificadorPort notificador = msg -> {
+        NotificadorPort notificador = (usuarioId, msg) -> {
+            assertEquals(7L, usuarioId); // o aviso vai para o dono do lembrete
             if (discordFora) throw new NotificadorPort.NotificacaoException("fora");
             enviadas.add(msg);
         };

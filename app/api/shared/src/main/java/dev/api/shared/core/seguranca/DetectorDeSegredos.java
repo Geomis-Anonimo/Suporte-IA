@@ -41,6 +41,8 @@ public final class DetectorDeSegredos {
         PADROES.put("TOKEN_SLACK", Pattern.compile("\\bxox[abprs]-[A-Za-z0-9-]{10,}"));
         PADROES.put("WEBHOOK_DISCORD",
                 Pattern.compile("discord(?:app)?\\.com/api/webhooks/\\d+/[A-Za-z0-9_-]{20,}", Pattern.CASE_INSENSITIVE));
+        // token de bot: id do bot em base64, timestamp e HMAC, separados por ponto
+        PADROES.put("TOKEN_DISCORD", Pattern.compile("\\b[MNO][A-Za-z0-9_-]{23,27}\\.[A-Za-z0-9_-]{6}\\.[A-Za-z0-9_-]{27,40}\\b"));
         PADROES.put("JWT", Pattern.compile("\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"));
     }
 

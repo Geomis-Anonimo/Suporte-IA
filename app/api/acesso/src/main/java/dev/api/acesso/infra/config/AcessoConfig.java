@@ -32,7 +32,9 @@ import dev.api.acesso.infra.persistence.SessaoJpaRepository;
 import dev.api.acesso.infra.persistence.TokenPessoalJpaRepository;
 import dev.api.acesso.infra.persistence.UsuarioJpaRepository;
 import dev.api.acesso.infra.web.CodificadorBcrypt;
+import dev.api.acesso.infra.web.ComoUsuarioNaSessao;
 import dev.api.acesso.infra.web.UsuarioAtualDaRequisicao;
+import dev.api.shared.core.port.ComoUsuarioPort;
 import dev.api.shared.core.port.NotificadorPort;
 import dev.api.shared.core.port.RelogioPort;
 import dev.api.shared.core.port.UsuarioAtualPort;
@@ -83,14 +85,21 @@ public class AcessoConfig {
     @Bean
     UsuarioAtualPort usuarioAtual() { return new UsuarioAtualDaRequisicao(); }
 
+    /** Para o bot do Discord: roda como o usuario, com uma sessao curta apagada no fim. */
+    @Bean
+    ComoUsuarioPort comoUsuario(UsuarioRepository usuarios, CredencialService credenciais) {
+        return new ComoUsuarioNaSessao(usuarios, credenciais);
+    }
+
     // ---- casos de uso
 
     @Bean
     Auditoria auditoria(AcessoLogRepository log, RelogioPort relogio) { return new Auditoria(log, relogio); }
 
     @Bean
-    EscadaService escadaService(JpaEscadaRepository repo, NotificadorPort notificador, Auditoria auditoria, RelogioPort relogio) {
-        return new EscadaService(repo, repo, notificador, auditoria, relogio);
+    EscadaService escadaService(JpaEscadaRepository repo, UsuarioRepository usuarios, NotificadorPort notificador,
+                                Auditoria auditoria, RelogioPort relogio) {
+        return new EscadaService(repo, repo, usuarios, notificador, auditoria, relogio);
     }
 
     @Bean

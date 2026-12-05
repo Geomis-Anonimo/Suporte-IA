@@ -106,7 +106,7 @@ class JpaLembreteRepositoryTest {
         lembretes.salvar(novo("futuro", diaria, limite.plusSeconds(3600), true));
         lembretes.salvar(novo("inativo", diaria, limite, false));
 
-        assertThat(lembretes.buscarComDisparoAte(limite)).extracting(Lembrete::titulo).containsExactly("vencido");
+        assertThat(lembretes.buscarComDisparoAte(limite)).extracting(v -> v.lembrete().titulo()).containsExactly("vencido");
     }
 
     @Test
@@ -135,7 +135,8 @@ class JpaLembreteRepositoryTest {
         assertThatThrownBy(() -> lembretes.salvar(new Lembrete(doUm.id(), "sequestro", null, null, doUm.recorrencia(), 0,
                 null, List.of(), null, true, CRIADO))).isInstanceOf(LembreteNaoEncontradoException.class);
 
-        assertThat(lembretes.buscarComDisparoAte(limite)).extracting(Lembrete::titulo).containsExactly("do 1");
+        assertThat(lembretes.buscarComDisparoAte(limite)).extracting(v -> v.lembrete().titulo() + "@" + v.usuarioId())
+                .containsExactly("do 1@1");
         lembretes.atualizarAgenda(doUm.comOcorrencia(null, false));
         usuario.trocarPara(1);
         assertThat(lembretes.buscarPorId(doUm.id()).orElseThrow().ativo()).isFalse();

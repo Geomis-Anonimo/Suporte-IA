@@ -98,12 +98,12 @@ Sempre que o usuário confirmar uma reunião (data e horário): criar o evento n
 E-mails dos times ficam na API: `GET /api/contatos?grupo=<time>` (CRUD em `/api/contatos`). Ao agendar reunião/convidar, usar essa lista. **Se algum participante novo (ou sem e-mail cadastrado) entrar numa reunião, perguntar ao usuário se ele tem o e-mail e avisá-lo** de que falta; ao receber, cadastrar (`POST /api/contatos`). Nomes deduzidos do prefixo do e-mail ficam marcados com **(?)** até o usuário confirmar. São dados pessoais: não enviar a serviços externos além do convite de agenda.
 
 ## Lembretes (módulo `lembretes` da `api`)
-Para "me lembra toda quinta..." ou "marquei reunião sexta 15h", use a API local descrita em [app/api/README.md](app/api/README.md) (rotas `/api/lembretes`): ela avisa no Discord. **A API não usa IA nem chave de API: o texto do aviso é escrito por você (Claude), ao cadastrar.**
+Para "me lembra toda quinta..." ou "marquei reunião sexta 15h", use a API local descrita em [app/api/README.md](app/api/README.md) (rotas `/api/lembretes`): ela avisa por DM do bot do Discord (para quem vinculou o Discord no Perfil da PWA). **A API não usa IA nem chave de API: o texto do aviso é escrito por você (Claude), ao cadastrar.**
 
 Regras para o Claude:
 - **Ao cadastrar:** antes do `POST /api/lembretes`, reúna o contexto do assunto nas notas (busca na API: README do projeto, atas, dailies) e na sessão atual; escreva o campo `mensagem` em linguagem natural e humana (o que será abordado, pendências, quem participa, o que o usuário ficou de ver), preencha `participantes` e `contextoMd` (caminho da nota principal). Confirme ao usuário o horário do aviso (`proximoDisparo`).
 - **Manter atualizado:** sempre que entrar informação nova sobre um assunto (nova daily/ata, mudança de escopo, algo que o usuário ficou de ver), liste os lembretes ativos (`GET /api/lembretes?ativo=true`), localize os ligados ao assunto/projeto (mesmo `contextoMd` ou título) e substitua por uma versão atualizada com `PUT /api/lembretes/{id}` (equivale a apagar e salvar de novo, mantendo o id). Avise o usuário do que mudou. Se o assunto foi resolvido/encerrado, ofereça `DELETE`.
-- Se a API não responder em `http://127.0.0.1:8080`, avise e sugira `docker compose up -d` na raiz. Nunca grave a URL do webhook em notas.
+- Se a API não responder em `http://127.0.0.1:8080`, avise e sugira `docker compose up -d` na raiz. Nunca grave o token do bot (`DISCORD_BOT_TOKEN`) em notas.
 
 ## Projetos
 Visão de todos os times, projetos e notas: `GET /api/docs/arvore`. O README de cada projeto é a nota `<time>/projects/<projeto>/README.md`.

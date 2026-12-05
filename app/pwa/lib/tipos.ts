@@ -112,3 +112,5 @@ export type Usuario = {
   excluidoEm: string | null;
 };
 export type IpBloqueado = { ip: string; motivo: string; bloqueadoEm: string };
+
+export type EstadoDiscord = { botLigado: boolean; nomeDoBot: string | null; vinculado: boolean };

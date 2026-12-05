@@ -1,8 +1,15 @@
 package dev.api.agente.infra.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.api.agente.core.application.AtendimentoDiscord;
 import dev.api.agente.core.application.ConversaService;
+import dev.api.agente.core.application.DiscordService;
 import dev.api.agente.core.application.ModeloIAProtegido;
+import dev.api.agente.infra.discord.BotDiscordJda;
+import dev.api.agente.infra.persistence.DiscordVinculoJpaRepository;
+import dev.api.agente.infra.persistence.JpaVinculoDiscordRepository;
+import dev.api.shared.core.port.ComoUsuarioPort;
+import org.springframework.beans.factory.ObjectProvider;
 import dev.api.agente.core.application.port.ConversaRepository;
 import dev.api.agente.core.application.port.ExecutorDeFerramentas;
 import dev.api.agente.infra.ferramentas.FerramentasDaApi;
@@ -80,6 +87,32 @@ public class AgenteConfig {
     ConversaService conversaService(ConversaRepository conversas, ProvedorService provedores, ModeloIA modelo,
                                     ExecutorDeFerramentas ferramentas, RelogioPort relogio) {
         return new ConversaService(conversas, provedores, modelo, ferramentas, relogio);
+    }
+
+    // ---- Discord (E4)
+
+    @Bean
+    JpaVinculoDiscordRepository vinculoDiscordRepository(DiscordVinculoJpaRepository jpa, UsuarioAtualPort usuario) {
+        return new JpaVinculoDiscordRepository(jpa, usuario);
+    }
+
+    /** O bot e tambem o notificador do sistema (avisos de lembrete e alertas por DM). */
+    @Bean(initMethod = "ligar", destroyMethod = "desligar")
+    BotDiscordJda botDiscord(@Value("${agente.discord.token:}") String token, ObjectProvider<AtendimentoDiscord> atendimento,
+                             JpaVinculoDiscordRepository vinculos, DetectorDeSegredos detector) {
+        return new BotDiscordJda(token, atendimento::getObject, vinculos, new ProtecaoDeSaida(detector));
+    }
+
+    @Bean
+    DiscordService discordService(JpaVinculoDiscordRepository vinculos, BotDiscordJda bot, RelogioPort relogio) {
+        return new DiscordService(vinculos, bot, relogio);
+    }
+
+    @Bean
+    AtendimentoDiscord atendimentoDiscord(DiscordService discord, JpaVinculoDiscordRepository vinculos,
+                                          ComoUsuarioPort comoUsuario, ConversaService conversas,
+                                          SegredosDoUsuario segredos, DetectorDeSegredos detector) {
+        return new AtendimentoDiscord(discord, vinculos, comoUsuario, conversas, segredos, new ProtecaoDeSaida(detector));
     }
 
     @Bean

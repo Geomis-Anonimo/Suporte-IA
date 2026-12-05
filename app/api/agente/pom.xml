@@ -35,6 +35,18 @@
       <groupId>org.springframework.ai</groupId>
       <artifactId>spring-ai-openai</artifactId>
     </dependency>
+    <!-- bot do Discord (so conexao de saida com o Gateway). Sem audio: o bot so troca texto -->
+    <dependency>
+      <groupId>net.dv8tion</groupId>
+      <artifactId>JDA</artifactId>
+      <version>6.7.0</version>
+      <exclusions>
+        <exclusion>
+          <groupId>club.minnced</groupId>
+          <artifactId>opus-java</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>

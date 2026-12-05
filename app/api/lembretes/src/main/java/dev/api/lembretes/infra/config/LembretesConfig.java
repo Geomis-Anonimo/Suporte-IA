@@ -64,8 +64,8 @@ public class LembretesConfig {
 
     @Bean
     TestarLembreteService testarLembrete(LembreteRepository repo, NotificadorPort notificador,
-                                         MontadorAviso montador, RelogioPort relogio) {
-        return new TestarLembreteService(repo, notificador, montador, relogio);
+                                         MontadorAviso montador, RelogioPort relogio, UsuarioAtualPort usuario) {
+        return new TestarLembreteService(repo, notificador, montador, relogio, usuario);
     }
 
     @Bean

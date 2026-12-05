@@ -52,7 +52,7 @@ public class BeansDeTeste {
         public final List<String> mensagens = new ArrayList<>();
 
         @Override
-        public void enviar(String mensagem) { mensagens.add(mensagem); }
+        public void enviar(long usuarioId, String mensagem) { mensagens.add(mensagem); }
     }
 
     @Bean

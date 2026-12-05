@@ -2,6 +2,7 @@ package dev.api.acesso.core.application;
 
 import dev.api.acesso.core.application.port.EscadaRepository;
 import dev.api.acesso.core.application.port.IpBloqueadoRepository;
+import dev.api.acesso.core.application.port.UsuarioRepository;
 import dev.api.acesso.core.domain.EscadaDeEspera;
 import dev.api.acesso.core.domain.Evento;
 import dev.api.acesso.core.domain.Usuario;
@@ -24,14 +25,17 @@ public class EscadaService {
 
     private final EscadaRepository escadas;
     private final IpBloqueadoRepository ips;
+    private final UsuarioRepository usuarios;
     private final NotificadorPort notificador;
     private final Auditoria auditoria;
     private final RelogioPort relogio;
 
-    public EscadaService(EscadaRepository escadas, IpBloqueadoRepository ips, NotificadorPort notificador,
+    public EscadaService(EscadaRepository escadas, IpBloqueadoRepository ips, UsuarioRepository usuarios,
+                         NotificadorPort notificador,
                          Auditoria auditoria, RelogioPort relogio) {
         this.escadas = escadas;
         this.ips = ips;
+        this.usuarios = usuarios;
         this.notificador = notificador;
         this.auditoria = auditoria;
         this.relogio = relogio;
@@ -52,7 +56,7 @@ public class EscadaService {
         }
     }
 
-    /** Senha ou codigo errado: sobe a escada da conta (se conhecida) e do IP; no 15o erro, alerta o dono. */
+    /** Senha ou codigo errado: sobe a escada da conta (se conhecida) e do IP; no 15o erro, alerta os admins. */
     public void registrarErro(Usuario usuario, String ip, Evento evento) {
         Long usuarioId = usuario == null ? null : usuario.id();
         auditoria.registrar(usuarioId, evento, ip, null);
@@ -78,10 +82,13 @@ public class EscadaService {
                 + alvo + " (ultimo IP: " + ip + "). Pode ser um ataque. Se for, bloqueie o IP na tela Usuarios "
                 + "(aba IPs bloqueados) ou pela rota POST /api/admin/ips-bloqueados.";
         auditoria.registrar(usuario == null ? null : usuario.id(), Evento.ALERTA_ATAQUE, ip, chave);
-        try {
-            notificador.enviar(texto);
-        } catch (NotificacaoException | RuntimeException e) {
-            LOG.log(Level.WARNING, "Falha ao enviar o alerta de tentativas de login: " + e.getMessage());
+        for (Usuario admin : usuarios.listar()) {
+            if (!admin.admin() || !admin.ativo() || admin.excluidoEm() != null) continue;
+            try {
+                notificador.enviar(admin.id(), texto);
+            } catch (NotificacaoException | RuntimeException e) {
+                LOG.log(Level.WARNING, "Falha ao enviar o alerta de tentativas de login: " + e.getMessage());
+            }
         }
     }
 

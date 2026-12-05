@@ -12,7 +12,7 @@
 
   <!--
     API modular (monolito modular). Cada dominio e um modulo Maven com dependencias explicitas:
-      shared     -> portas e adaptadores comuns (relogio/fuso, Discord, tratamento de erros)
+      shared     -> portas e adaptadores comuns (relogio/fuso, detector de segredos, tratamento de erros)
       lembretes  -> dominio de lembretes (depende so de shared)
       tarefas    -> board de tarefas: squads, projetos, tarefas (depende so de shared)
       docs       -> notas de projeto, anexos e contatos (depende so de shared)

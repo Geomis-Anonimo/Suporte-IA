@@ -1,16 +1,19 @@
 import { FormAcao } from "@/components/FormAcao";
 import { dataHora } from "@/lib/formato";
 import { api } from "@/lib/sessao";
-import type { Aparelho, Conta, Sessao, TokenPessoal } from "@/lib/tipos";
-import { criarToken, encerrarSessao, esquecerAparelho, excluirConta, revogarToken, trocarSenha } from "./acoes";
+import type { Aparelho, Conta, EstadoDiscord, Sessao, TokenPessoal } from "@/lib/tipos";
+import {
+  criarToken, desvincularDiscord, encerrarSessao, esquecerAparelho, excluirConta, gerarCodigoDiscord, revogarToken, trocarSenha,
+} from "./acoes";
 
-/** Dados da conta, senha, sessoes abertas, aparelhos confiaveis, tokens pessoais e exclusao da conta. */
+/** Dados da conta, senha, sessoes, aparelhos confiaveis, tokens pessoais, Discord e exclusao da conta. */
 export default async function PaginaPerfil() {
-  const [conta, sessoes, aparelhos, tokens] = await Promise.all([
+  const [conta, sessoes, aparelhos, tokens, discord] = await Promise.all([
     api<Conta>("/api/conta"),
     api<Sessao[]>("/api/conta/sessoes"),
     api<Aparelho[]>("/api/conta/aparelhos"),
     api<TokenPessoal[]>("/api/conta/tokens"),
+    api<EstadoDiscord>("/api/agente/discord"),
   ]);
   const tokensAtivos = tokens.filter((t) => !t.revogadoEm);
 
@@ -89,6 +92,26 @@ export default async function PaginaPerfil() {
           <label htmlFor="senhaToken">Senha atual</label>
           <input id="senhaToken" name="senhaAtual" type="password" autoComplete="current-password" required />
         </FormAcao>
+      </div>
+
+      <h2>Discord</h2>
+      <div className="cartao">
+        {!discord.botLigado ? (
+          <p className="aviso">O bot do Discord está desligado nesta instalação (falta o DISCORD_BOT_TOKEN).</p>
+        ) : discord.vinculado ? (
+          <>
+            <p>Vinculado. Converse com <strong>{discord.nomeDoBot}</strong> por mensagem direta; os avisos chegam lá.</p>
+            <FormAcao acao={desvincularDiscord} botao="Desvincular" perigo />
+          </>
+        ) : (
+          <>
+            <p className="aviso">
+              Gere o código e mande a mensagem abaixo, por mensagem direta, para <strong>{discord.nomeDoBot}</strong>.
+              Isso prova que a conta do Discord é sua.
+            </p>
+            <FormAcao acao={gerarCodigoDiscord} botao="Gerar código" mostrarDado="Mande exatamente isto ao bot:" />
+          </>
+        )}
       </div>
 
       <h2>Excluir conta</h2>

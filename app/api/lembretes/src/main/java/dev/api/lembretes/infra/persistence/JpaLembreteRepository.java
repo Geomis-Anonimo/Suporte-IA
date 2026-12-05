@@ -2,6 +2,7 @@ package dev.api.lembretes.infra.persistence;
 
 import dev.api.lembretes.core.application.LembreteNaoEncontradoException;
 import dev.api.lembretes.core.application.port.LembreteRepository;
+import dev.api.lembretes.core.application.port.LembreteRepository.Vencido;
 import dev.api.lembretes.core.domain.Lembrete;
 import dev.api.shared.core.port.UsuarioAtualPort;
 import java.time.Instant;
@@ -44,8 +45,8 @@ public class JpaLembreteRepository implements LembreteRepository {
     }
 
     @Override
-    public List<Lembrete> buscarComDisparoAte(Instant limite) {
-        return jpa.buscarComDisparoAte(limite).stream().map(LembreteEntity::paraDominio).toList();
+    public List<Vencido> buscarComDisparoAte(Instant limite) {
+        return jpa.buscarComDisparoAte(limite).stream().map(e -> new Vencido(e.usuarioId(), e.paraDominio())).toList();
     }
 
     @Override

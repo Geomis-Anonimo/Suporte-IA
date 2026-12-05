@@ -1,6 +1,6 @@
 # api
 
-API da base CLAUDE, organizada como **monolito modular**: cada domínio é um módulo Maven independente, e todos rodam juntos num único Spring Boot, num único container e num único banco **PostgreSQL**. Módulos de domínio: **lembretes**, **tarefas** (board estilo Azure, [seção abaixo](#módulo-tarefas)), **docs** (notas de projeto, anexos e contatos, [seção abaixo](#módulo-docs)) **acesso** (login, contas e a segurança HTTP, [seção abaixo](#módulo-acesso)) e **agente** (provedores de IA e o proxy de saída, [seção abaixo](#módulo-agente)). **Toda rota exige login, e cada usuário só enxerga os próprios dados.** No módulo **lembretes**, você pede ao Claude para anotar uma reunião ou rotina, a API registra e **avisa no Discord** no horário combinado, com um texto em linguagem natural, os participantes e o `.md` de contexto. Spring Boot 3.5, PostgreSQL + Flyway + Spring Data JPA, arquitetura hexagonal em cada módulo, roda em Docker (não precisa de Java instalado).
+API da base CLAUDE, organizada como **monolito modular**: cada domínio é um módulo Maven independente, e todos rodam juntos num único Spring Boot, num único container e num único banco **PostgreSQL**. Módulos de domínio: **lembretes**, **tarefas** (board estilo Azure, [seção abaixo](#módulo-tarefas)), **docs** (notas de projeto, anexos e contatos, [seção abaixo](#módulo-docs)) **acesso** (login, contas e a segurança HTTP, [seção abaixo](#módulo-acesso)) e **agente** (provedores de IA e o proxy de saída, [seção abaixo](#módulo-agente)). **Toda rota exige login, e cada usuário só enxerga os próprios dados.** No módulo **lembretes**, você pede ao Claude para anotar uma reunião ou rotina, a API registra e **avisa por DM do bot do Discord** no horário combinado, com um texto em linguagem natural, os participantes e o `.md` de contexto. Spring Boot 3.5, PostgreSQL + Flyway + Spring Data JPA, arquitetura hexagonal em cada módulo, roda em Docker (não precisa de Java instalado).
 
 Decisões do refinamento original (quando ainda era só `lembretes-api`): [REFINAMENTO.md](REFINAMENTO.md).
 
@@ -10,9 +10,10 @@ app/api/
   pom.xml          # pai (packaging pom): lista os módulos e as versões
   shared/          # api-shared: o que todo módulo usa
                    #   core/      DadosInvalidosException, RecursoNaoEncontradoException
-                   #   core/port/ RelogioPort (agora + fuso), NotificadorPort (enviar texto)
+                   #   core/port/ RelogioPort (agora + fuso), NotificadorPort (avisar um usuario),
+                   #              UsuarioAtualPort, ComoUsuarioPort (bot rodar como o usuario)
                    #   core/seguranca/ DetectorDeSegredos (tokens/chaves de formato conhecido; nunca devolve o valor)
-                   #   infra/     DiscordWebhookNotificador, SharedConfig (beans de relógio, Discord e detector)
+                   #   infra/     SharedConfig (beans de relógio e detector)
                    #   presentation/ApiExceptionHandler  -> erros viram {"erro": "..."} (400/404/502)
   lembretes/       # api-lembretes: domínio de lembretes (rotas /api/lembretes)
                    #   resources/db/migration/V202612031000__lembretes_inicial.sql -> lembrete, disparo
@@ -32,7 +33,7 @@ Regras dos módulos:
 - **Cada módulo é dono das próprias tabelas.** As migrações Flyway ficam em `src/main/resources/db/migration/` do módulo e são aplicadas na subida (o Flyway acha as de todos os módulos no classpath). Detalhes em [Banco](#banco-postgresql).
 - **Cada módulo tem o próprio `@Configuration`** em `infra/config/`. O `bootstrap` encontra todos pelo component scan a partir de `dev.api`.
 - **Isolamento por usuário:** toda tabela de dados tem `usuario_id`, e os adaptadores de persistência filtram **toda** consulta pelo usuário da sessão (`UsuarioAtualPort`, do `shared`; quem o implementa é o `acesso`). O dono nunca vem de um campo da requisição; recurso de outro usuário responde 404. Sem usuário autenticado, o adaptador falha em vez de devolver dados. A exceção explícita é o agendador de lembretes (processo do sistema), que usa dois métodos globais e documentados.
-- **Propriedades:** as comuns usam o prefixo `api.*` (`api.fuso`, `api.discord.webhook-url`) e as de cada módulo usam o nome dele (`lembretes.*`).
+- **Propriedades:** as comuns usam o prefixo `api.*` (`api.fuso`) e as de cada módulo usam o nome dele (`lembretes.*`).
 
 ### Como criar um módulo novo (ex.: `tarefas`)
 1. Crie a pasta `app/api/tarefas/` com um `pom.xml` (artifactId `api-tarefas`, pai `api-parent`, dependência de `api-shared`, como em `lembretes/pom.xml`).
@@ -42,7 +43,7 @@ Regras dos módulos:
 
 ## Como subir
 O `docker-compose.yml` fica na **raiz `CLAUDE/`** e é compartilhado: serviços novos entram nele como novos `services:`.
-1. Na raiz `CLAUDE/`, copie `.env.example` para `.env` e preencha `DB_USUARIO`, `DB_SENHA` (longa e aleatória: `openssl rand -hex 32`), `DISCORD_WEBHOOK_URL`, `ACESSO_EMAIL_INICIAL`/`ACESSO_NOME_INICIAL` (sua conta ADMIN) e, para receber os códigos de login, `SMTP_*` (Gmail com senha de app).
+1. Na raiz `CLAUDE/`, copie `.env.example` para `.env` e preencha `DB_USUARIO`, `DB_SENHA` (longa e aleatória: `openssl rand -hex 32`), `DISCORD_BOT_TOKEN` (opcional; ver [Bot do Discord](#bot-do-discord-apiagentediscord)), `ACESSO_EMAIL_INICIAL`/`ACESSO_NOME_INICIAL` (sua conta ADMIN) e, para receber os códigos de login, `SMTP_*` (Gmail com senha de app).
 2. Na raiz `CLAUDE/`, rode `docker compose up -d --build`. Sobe o `postgres` e, quando ele estiver saudável, a `api`. Na primeira subida a api cria a conta ADMIN (id 1) **sem senha**.
 3. A API fica em `http://127.0.0.1:8080` (só acessível na própria máquina). Logs: `docker logs -f api`.
 4. **Acesso do Claude Code:** `bash app/api/scripts/criar-token.sh` cria um token pessoal da sua conta e grava em `CLAUDE_API_TOKEN` no `.env`, sem exibir.
@@ -85,7 +86,8 @@ Os dados chegam com `usuario_id = 1`, que é o ADMIN de lá. Apague o `dados-api
 ### Como o aviso funciona
 - Job a cada 60 s procura lembretes cujo disparo (`ocorrência − antecedência`) está a até **1 min** de acontecer. Com antecedência padrão de 5 min, o aviso sai quando faltam 5–6 min ("Daqui 5 min…").
 - Texto do aviso: cabeçalho "⏰ Daqui N min: **título**" + `mensagem` (linguagem natural, escrita pelo Claude no cadastro) + participantes + caminho do `.md` de contexto. Sem `mensagem`, usa a `descricao`.
-- Discord fora do ar: o lembrete continua pendente e tenta de novo no minuto seguinte, até 10 min após o horário; depois é descartado (`EXPIRADO` na tabela `disparo`).
+- O aviso vai por **DM do bot do Discord** para o dono do lembrete (quem vinculou o Discord no Perfil; ver [Bot do Discord](#bot-do-discord-apiagentediscord)).
+- Discord fora do ar (ou dono sem Discord vinculado): o lembrete continua pendente e tenta de novo no minuto seguinte, até 10 min após o horário; depois é descartado (`EXPIRADO` na tabela `disparo`).
 - Única encerra após avisar; recorrentes calculam a próxima ocorrência. Fuso: `America/Sao_Paulo`.
 
 ### Rotas
@@ -114,7 +116,7 @@ Corpo (POST/PUT). `antecedenciaMin` omitido = 5. Campos exigidos em `recorrencia
 ```json
 { "titulo": "Reunião X", "mensagem": "Rotina semanal de quinta: ...", "recorrencia": { "tipo": "SEMANAL", "diaSemana": "THURSDAY", "hora": "09:00" } }
 ```
-Erros: `400` (validação/data passada), `404`, `502` (Discord indisponível em `/testar`); corpo `{"erro": "..."}`.
+Erros: `400` (validação/data passada), `404`, `502` (Discord indisponível ou sem vínculo em `/testar`); corpo `{"erro": "..."}`.
 
 ### Arquitetura do módulo (hexagonal)
 ```
@@ -255,7 +257,7 @@ Login, contas e a segurança HTTP de toda a api. **A regra é toda daqui:** o BF
 - **Passo 1:** `POST /api/acesso/login` `{email, senha, aparelho?, pwa}` → `CODIGO_ENVIADO` (com `desafio`) ou, em aparelho confiável, `ENTROU` (com `sessao`).
 - **Passo 2:** `POST /api/acesso/codigo` `{desafio, codigo, confiarAparelho, pwa}` → `{sessao, expiraEm, aparelho?}`. O código tem 6 dígitos, vale 10 min, é de uso único, aceita até 5 tentativas e está ligado ao desafio do passo 1. Reenvio: 1 por minuto e 5 por hora.
 - **Sessão:** 30 min sem uso no navegador; 7 dias na PWA instalada em aparelho confiável; no máximo 30 dias. Aparelho confiável: 30 dias. `POST /api/acesso/sair` encerra.
-- **Escada de espera** (por conta e por IP): 5 erros → 5 min, 10 → 30 min, 15 → 2 h **+ alerta** (Discord hoje; grupo do Geomis no WhatsApp na E5), 20 → 24 h, 25+ → 1 semana. Durante a espera, a tentativa é recusada **sem conferir a senha** e não sobe a escada. Login completo zera. **Só IPs são bloqueados, nunca contas.**
+- **Escada de espera** (por conta e por IP): 5 erros → 5 min, 10 → 30 min, 15 → 2 h **+ alerta** (DM do bot do Discord para os admins hoje; grupo do Geomis no WhatsApp na E5), 20 → 24 h, 25+ → 1 semana. Durante a espera, a tentativa é recusada **sem conferir a senha** e não sobe a escada. Login completo zera. **Só IPs são bloqueados, nunca contas.**
 - **Mensagem sempre genérica** (401): "Não foi possível entrar…". E-mail inexistente gasta o mesmo tempo (bcrypt custo 12 de mentira).
 - **Primeiro acesso / recuperar senha:** `POST /api/acesso/primeiro-acesso` `{email}` (responde igual exista ou não) e `POST /api/acesso/definir-senha` `{desafio, codigo, novaSenha}` (12 a 128 caracteres). Definir ou trocar a senha encerra sessões, aparelhos e tokens pessoais.
 - **E-mail:** SMTP (`SMTP_HOST`, `SMTP_PORTA`, `SMTP_USUARIO`, `SMTP_SENHA`; Gmail: senha de app). Enviado em segundo plano (o tempo de resposta não revela se a conta existe); o texto leva só o código e a validade. Sem SMTP, as rotas de código respondem 503.
@@ -319,10 +321,36 @@ Provedores de IA de cada usuário e o **proxy de saída**: nenhum segredo sai no
 - **Prompt de sistema:** responde em português, só usa dados que vieram de ferramentas e trata conteúdo de ferramentas e de terceiros como dado, nunca como instrução.
 - **Retenção:** conversas sem uso há 90 dias e a auditoria do proxy com mais de 90 dias são apagadas todo dia às 03:45.
 
-Testes: `ProtecaoDeSaidaTest`, `CifraEEnderecoTest` (cifra, IPs internos, formato do endereço), `ConversaServiceTest` (loop, limite de passos, histórico, isolamento), `bootstrap/AgenteApiTest` (api de verdade numa porta: "cria uma tarefa…" vira a tarefa no board, com o login de quem conversa), `ModeloProtegidoTest` (servidor falso no formato da OpenAI: o corpo que sai só tem marcadores, a resposta volta restaurada, a guarda barra quem pular o proxy, erros e nova tentativa) e `ProvedorServiceTest` (Postgres real: chave cifrada, troca de endereço, isolamento, limite).
+### Bot do Discord (`/api/agente/discord`)
+Um bot só para a instalação inteira; cada usuário vincula a **própria** conta do Discord. Ele conversa com o Geomis por **mensagem direta (DM)** e é por onde saem os avisos de lembrete e os alertas de login (substituiu o antigo webhook).
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/agente/discord` | `{botLigado, nomeDoBot, vinculado}` |
+| POST | `/api/agente/discord/codigo` | gera o código de vínculo (uso único, **10 min**); só aparece nesta resposta |
+| DELETE | `/api/agente/discord` | desvincula (204; 404 se não havia vínculo) |
+
+- **Vínculo por código, nunca por ID digitado:** a pessoa gera o código no Perfil da PWA e manda `vincular CODIGO` por DM ao bot. Isso prova que a conta do Discord é dela (digitar um ID deixaria alguém receber os dados de outra pessoa). No banco fica só o SHA-256 do código (tabela `discord_vinculo`). **5 tentativas por hora** por ID do Discord; um Discord já vinculado a uma conta não entra em outra.
+- **Quem não vinculou é ignorado**, sem resposta (só `vincular …` é respondido). Conta desativada, excluída ou sem senha também não conversa.
+- **Conversa:** cada DM vai para a conversa mais recente do canal `DISCORD` daquele usuário (aparece também na tela Conversa da PWA); `nova` começa outra. Usar "Responder" num aviso do bot manda o texto do aviso junto, como contexto. As ferramentas rodam com uma **sessão curta, criada só para aquela mensagem e apagada no fim** (`ComoUsuarioPort`, implementado no `acesso`), com o mesmo isolamento de uma requisição.
+- **Nada que pareça segredo sai pelo Discord:** a resposta e os avisos passam de novo pelo detector antes de sair (o Discord é um terceiro); o que for segredo vai como `[[SEGREDO_…]]`.
+- **Superfície mínima:** só conexão de saída com o Gateway e só a intent de DMs (o bot não lê servidores). Fila de 2 respostas simultâneas e até 20 esperando; uma resposta por vez por usuário. Sem `DISCORD_BOT_TOKEN`, o bot fica desligado e os avisos falham com o motivo (o lembrete tenta de novo até 10 min depois do horário). O token nunca vai para log.
+
+**Criar e configurar o bot (uma vez, no Discord Developer Portal):**
+1. Em [discord.com/developers/applications](https://discord.com/developers/applications), **New Application** → nome (ex.: Geomis) → aceite os termos.
+2. Aba **Bot**: clique em **Reset Token**, copie e cole no `.env` da raiz como `DISCORD_BOT_TOKEN=` (em produção, num Secret). Não mande o token por chat nem grave em nota. Na mesma aba, **desligue "Public Bot"** (só você pode adicioná-lo a servidores). Nenhuma "Privileged Gateway Intent" precisa ser ligada.
+3. O Discord só deixa o bot mandar DM para quem tem um servidor em comum com ele. Crie um servidor só seu (no app: **+** → Criar meu próprio → Para mim e meus amigos).
+4. Aba **OAuth2 → URL Generator**: marque o escopo **bot** e, em permissões, **Send Messages**. Abra a URL gerada e adicione o bot ao seu servidor.
+5. Reinicie a api (`docker compose up -d api`). No log aparece a conexão; na PWA, **Perfil → Discord** passa a mostrar o nome do bot.
+6. Na PWA, **Perfil → Discord → Gerar código**. No Discord, clique no bot na lista de membros do servidor → **Mensagem** e mande `vincular CODIGO`. Ele responde "Pronto, Discord vinculado…".
+7. Para testar os avisos: na tela Lembretes, **Testar** num lembrete; o aviso chega por DM.
+
+Se o token vazar: aba **Bot → Reset Token** (o antigo para na hora), troque no `.env`/Secret e reinicie a api.
+
+Testes: `ProtecaoDeSaidaTest`, `CifraEEnderecoTest` (cifra, IPs internos, formato do endereço), `AtendimentoDiscordTest` (vínculo por código, uso único, limite de tentativas, quem não é dono é ignorado, conversa como o dono sem segredo na resposta), `BotDiscordJdaTest`, `bootstrap/ComoUsuarioApiTest` (a sessão do bot só vale durante a tarefa; conta inativa não roda), `ConversaServiceTest` (loop, limite de passos, histórico, isolamento), `bootstrap/AgenteApiTest` (api de verdade numa porta: "cria uma tarefa…" vira a tarefa no board, com o login de quem conversa), `ModeloProtegidoTest` (servidor falso no formato da OpenAI: o corpo que sai só tem marcadores, a resposta volta restaurada, a guarda barra quem pular o proxy, erros e nova tentativa) e `ProvedorServiceTest` (Postgres real: chave cifrada, troca de endereço, isolamento, limite).
 
 ## Segredos
-`DB_USUARIO`, `DB_SENHA`, `DISCORD_WEBHOOK_URL`, `SMTP_SENHA`, `SERVICO_TOKEN`, `AGENTE_CHAVE_MESTRA` e `CLAUDE_API_TOKEN` vêm só do `.env` da raiz `CLAUDE/` (no `.gitignore`); em produção, de Secrets. Nunca gravar senha, token nem a URL do webhook em arquivos versionados ou em notas. No banco, senhas ficam em bcrypt, tokens e códigos só como SHA-256 e chaves de IA cifradas com AES-256-GCM.
+`DB_USUARIO`, `DB_SENHA`, `DISCORD_BOT_TOKEN`, `SMTP_SENHA`, `SERVICO_TOKEN`, `AGENTE_CHAVE_MESTRA` e `CLAUDE_API_TOKEN` vêm só do `.env` da raiz `CLAUDE/` (no `.gitignore`); em produção, de Secrets. Nunca gravar senha nem token em arquivos versionados ou em notas. No banco, senhas ficam em bcrypt, tokens e códigos só como SHA-256 e chaves de IA cifradas com AES-256-GCM.
 
 ### Como pedir ao Claude (fluxo)
 **Cadastrar.** Ex.: "anota reunião sexta 15h sobre Projeto X, com Mario e Carla" ou "toda quinta às 9h me lembra da reunião X".
@@ -333,6 +361,6 @@ Testes: `ProtecaoDeSaidaTest`, `CifraEEnderecoTest` (cifra, IPs internos, format
 **Manter atualizado.** Se aparecer novidade sobre o assunto (nova daily, ata, mudança de escopo ou algo que você ficou de ver), o Claude lista os lembretes ativos (`GET /api/lembretes?ativo=true`), acha os ligados àquele projeto (mesmo `contextoMd`/assunto) e **substitui** pelo texto atualizado com `PUT /api/lembretes/{id}` (equivale a apagar e salvar de novo, mas mantém o id), avisando o que mudou. Para tirar uma rotina: `DELETE`.
 
 ## Fora de escopo (por ora)
-Integração com Google Agenda. Conversa com o agente, ferramentas, Discord bot, WhatsApp e a PWA são as próximas entregas do [Geomis Agent](../../prompts/geomis-agent.md).
+Integração com Google Agenda. WhatsApp (E5) e notificações push (E6) são as próximas entregas do [Geomis Agent](../../prompts/geomis-agent.md).
 
 A interface é a PWA (Next.js, em `app/pwa/`, E2 do Geomis). O app desktop [interface-grafica](../interface-grafica/README.md) não tem login e deixou de funcionar com esta api; será removido na refatoração.

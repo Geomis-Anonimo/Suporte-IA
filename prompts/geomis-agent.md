@@ -39,7 +39,7 @@ Entregas, nesta ordem (cada uma funciona sozinha):
 | E1 | Provedores de IA + proxy de saída (módulo `agente`) | A chave fica salva cifrada, é testada e os modelos são listados; nenhum segredo sai no conteúdo (§8.1). **Feita em 04/12** (backend; o "Entrar com OpenRouter" por OAuth PKCE e o provedor compartilhado do admin ficam para a E2, junto com as telas) |
 | E2 | **PWA em Next.js + BFF** (§9, §9.1, §9.4): login, Usuários, Conexão, Conversa, Tarefas, Lembretes e Notas | Usar tudo pelo navegador ou instalado no celular, com login. **Feita em 05/12** (todas as telas; ficam para depois: streaming, OAuth PKCE do OpenRouter, provedor compartilhado do admin, arrastar cartões e "baixar meus dados") |
 | E3 | Ferramentas do agente (tarefas, lembretes, `docs/`) | "Cria uma tarefa pra…" funciona na conversa. **Feita em 04/12** (backend: conversas, loop de até 8 passos, 8 ferramentas via rotas da api com o login de quem conversa; a tela Conversa e o streaming vêm na E2) |
-| E4 | Canal **Discord** (bot) | Conversar e responder aos avisos pelo Discord |
+| E4 | Canal **Discord** (bot) | Conversar e responder aos avisos pelo Discord. **Feita em 05/12** (código e testes; ligar depende do token do bot, ver README da api; os botões "Feito/Adiar/Abrir" ficam para depois) |
 | E5 | Canal **WhatsApp** (Evolution) + tela Canais | Conectar por QR na PWA, monitorar mensagens e receber o alerta de "importante" no grupo do Geomis |
 | E6 | **Notificações push** (FCM, §9.2) | Alertas e lembretes chegando como notificação no celular |
 
@@ -201,6 +201,13 @@ As ferramentas **chamam as rotas REST da própria api via HTTP local**, o que re
 ## 7. Canais
 
 ### 7.1 Discord (E4)
+> **Implementado em 05/12/2026.** Diferenças em relação ao texto abaixo, decididas na implementação (mais simples e mais seguras):
+> - **Token no `.env`/Secret** (`DISCORD_BOT_TOKEN`), não na tabela `credencial` nem pela tela: o bot é um só para a instalação, como os outros segredos de infra; trocar exige reiniciar a api. A tabela `credencial` não foi criada.
+> - **Só DMs**, sem canal de servidor (`discordCanalId`) e **sem a intent "Message Content"** (o conteúdo de DMs chega sem ela): o bot não lê servidores.
+> - **Vínculo por código** (gerado no Perfil da PWA, uso único, 10 min, enviado ao bot como `vincular CODIGO`) em vez de digitar o ID: prova que a conta do Discord é da pessoa. Tabela `discord_vinculo`; vale para todos os usuários (§9.3), não só o dono.
+> - **Ferramentas** rodam com uma sessão curta criada para a mensagem e apagada no fim (`ComoUsuarioPort` no `shared`, implementado no `acesso`).
+> - **Avisos** por DM para o dono do lembrete; o alerta de tentativas de login vai para todos os admins ativos. A tela de vínculo ficou no **Perfil** (a tela "Canais" nasce com o WhatsApp, na E5).
+> - **Pendente:** botões "Feito", "Adiar 1h" e "Abrir" nos avisos ("Responder" a um aviso já leva o texto dele como contexto).
 - **Bot com JDA**, conectado ao Gateway (conexão de saída, sem porta aberta) e com a intent "Message Content" ligada.
 - **Credencial** `DISCORD_BOT_TOKEN`, cadastrada pela tela "Canais", e **ID do usuário dono** em `agente_config.discordDonoId`.
 - **Só responde ao dono.** Aceita DMs do dono e um canal configurado (`discordCanalId`). Mensagens de qualquer outra pessoa são ignoradas e registradas como tentativa.

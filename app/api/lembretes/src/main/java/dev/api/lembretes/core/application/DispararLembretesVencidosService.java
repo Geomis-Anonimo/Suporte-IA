@@ -2,6 +2,7 @@ package dev.api.lembretes.core.application;
 
 import dev.api.lembretes.core.application.port.DisparoRepository;
 import dev.api.lembretes.core.application.port.LembreteRepository;
+import dev.api.lembretes.core.application.port.LembreteRepository.Vencido;
 import dev.api.shared.core.port.NotificadorPort;
 import dev.api.shared.core.port.NotificadorPort.NotificacaoException;
 import dev.api.shared.core.port.RelogioPort;
@@ -43,9 +44,10 @@ public class DispararLembretesVencidosService {
     /** @return quantos avisos foram enviados */
     public int executar() {
         Instant agora = relogio.agora();
-        List<Lembrete> vencidos = repo.buscarComDisparoAte(agora.plus(janelaExtra));
+        List<Vencido> vencidos = repo.buscarComDisparoAte(agora.plus(janelaExtra));
         int enviados = 0;
-        for (Lembrete l : vencidos) {
+        for (Vencido v : vencidos) {
+            Lembrete l = v.lembrete();
             Instant ocorrencia = l.proximaOcorrencia();
             if (agora.isAfter(ocorrencia.plus(toleranciaAtraso))) {
                 disparos.registrar(l.id(), ocorrencia, agora, StatusDisparo.EXPIRADO, "passou da tolerancia");
@@ -53,7 +55,7 @@ public class DispararLembretesVencidosService {
                 continue;
             }
             try {
-                notificador.enviar(montador.montar(l, agora));
+                notificador.enviar(v.usuarioId(), montador.montar(l, agora));
             } catch (NotificacaoException e) {
                 // mantem o lembrete pendente: tenta de novo no proximo ciclo
                 LOG.log(Level.WARNING, "Falha ao avisar lembrete " + l.id() + ": " + e.getMessage());

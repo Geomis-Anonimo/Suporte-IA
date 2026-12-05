@@ -84,6 +84,8 @@ class LembreteEntity {
         return e;
     }
 
+    long usuarioId() { return usuarioId; }
+
     Lembrete paraDominio() {
         return new Lembrete(id, titulo, descricao, mensagem, lerRecorrencia(), antecedenciaMin, contextoMd,
                 participantes, proximaOcorrencia, ativo, criadoEm);
