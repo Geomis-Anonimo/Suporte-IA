@@ -1,5 +1,6 @@
 ﻿# Compose central da pasta CLAUDE: cada servico novo entra aqui como um novo "service".
-# Subir tudo: docker compose up -d --build   (variaveis vem do arquivo .env desta pasta)
+# Subir tudo: docker compose up -d --build. Toda configuracao vem do .env desta pasta (modelo: .env.example);
+# aqui ficam so as referencias, com um padrao seguro quando o valor vem vazio, e as travas fixas da Evolution.
 # Local e so para desenvolvimento e testes; em producao a api usa o Postgres da VPS (mesmas variaveis DB_*).
 name: claude-servicos
 
@@ -12,7 +13,7 @@ services:
       POSTGRES_DB: api
       POSTGRES_USER: ${DB_USUARIO:?defina DB_USUARIO no .env}
       POSTGRES_PASSWORD: ${DB_SENHA:?defina DB_SENHA no .env}
-      TZ: America/Sao_Paulo
+      TZ: ${TZ:-America/Sao_Paulo}
     ports:
       - "127.0.0.1:5432:5432"          # so a propria maquina (para abrir no DBeaver, se quiser)
     volumes:
@@ -32,15 +33,14 @@ services:
     ports:
       - "127.0.0.1:8080:8080"          # so acessivel na propria maquina
     environment:
-      TZ: America/Sao_Paulo
-      DB_URL: jdbc:postgresql://postgres:5432/api
+      TZ: ${TZ:-America/Sao_Paulo}
+      DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/api}
       DB_USUARIO: ${DB_USUARIO:?defina DB_USUARIO no .env}
       DB_SENHA: ${DB_SENHA:?defina DB_SENHA no .env}
       # Bot do Discord (conversa e avisos por DM). Vazio: o bot fica desligado.
       DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
-      # Login. Local, a api fica so em 127.0.0.1 e ainda nao ha o BFF (Next): o token de servico fica desligado.
-      # Em producao ACESSO_EXIGIR_SERVICO_TOKEN nao e definido (padrao true) e SERVICO_TOKEN vem de um Secret.
-      ACESSO_EXIGIR_SERVICO_TOKEN: "false"
+      # Vazio = exige o token de servico (padrao seguro). So o .env local desliga.
+      ACESSO_EXIGIR_SERVICO_TOKEN: ${ACESSO_EXIGIR_SERVICO_TOKEN:-true}
       SERVICO_TOKEN: ${SERVICO_TOKEN:-}
       ACESSO_EMAIL_INICIAL: ${ACESSO_EMAIL_INICIAL:?defina ACESSO_EMAIL_INICIAL no .env}
       ACESSO_NOME_INICIAL: ${ACESSO_NOME_INICIAL:?defina ACESSO_NOME_INICIAL no .env}
@@ -52,9 +52,9 @@ services:
       # Cifra as chaves de IA no banco. Sem ela o agente fica desligado (503).
       AGENTE_CHAVE_MESTRA: ${AGENTE_CHAVE_MESTRA:-}
       # WhatsApp (perfil "whatsapp"). Vazios: o WhatsApp fica desligado na api.
-      EVOLUTION_URL: http://evolution:8080
+      EVOLUTION_URL: ${EVOLUTION_URL:-}
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
-      EVOLUTION_WEBHOOK_URL: http://api:8080/api/entrada/whatsapp
+      EVOLUTION_WEBHOOK_URL: ${EVOLUTION_WEBHOOK_URL:-}
       EVOLUTION_WEBHOOK_SEGREDO: ${EVOLUTION_WEBHOOK_SEGREDO:-}
     networks: [default, whatsapp]
 
@@ -68,8 +68,8 @@ services:
     ports:
       - "127.0.0.1:3000:3000"          # so a propria maquina (para o celular, use o Cloudflare Tunnel)
     environment:
-      TZ: America/Sao_Paulo
-      API_URL: http://api:8080
+      TZ: ${TZ:-America/Sao_Paulo}
+      API_URL: ${API_URL:-http://api:8080}
       SERVICO_TOKEN: ${SERVICO_TOKEN:-}
       # Cabecalho com o IP real do cliente, escrito pelo proxy da frente ("cf-connecting-ip" no Cloudflare Tunnel,
       # "x-forwarded-for" no Ingress). Vazio = nao confia em cabecalho nenhum.
@@ -98,7 +98,7 @@ services:
     # sem a chave forte, nem sobe (a imagem tem uma chave padrao conhecida)
     entrypoint: ["/bin/bash", "-c", "[ $${#AUTHENTICATION_API_KEY} -ge 32 ] || { echo 'defina EVOLUTION_API_KEY (32+ caracteres)' >&2; exit 1; }; . ./Docker/scripts/deploy_database.sh && npm run start:prod"]
     environment:
-      TZ: America/Sao_Paulo
+      TZ: ${TZ:-America/Sao_Paulo}
       SERVER_URL: http://evolution:8080
       SERVER_PORT: "8080"
       SERVER_DISABLE_MANAGER: "true"
@@ -144,7 +144,7 @@ services:
       POSTGRES_DB: evolution
       POSTGRES_USER: evolution
       POSTGRES_PASSWORD: ${EVOLUTION_DB_SENHA:-}
-      TZ: America/Sao_Paulo
+      TZ: ${TZ:-America/Sao_Paulo}
     volumes:
       - evolution-postgres-dados:/var/lib/postgresql/data
     healthcheck:
