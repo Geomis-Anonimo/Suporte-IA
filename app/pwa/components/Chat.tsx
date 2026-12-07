@@ -24,7 +24,11 @@ export function Chat({ conversaId, iniciais }: { conversaId: number; iniciais: M
   const [pensando, iniciar] = useTransition();
   const fim = useRef<HTMLDivElement>(null);
 
-  useEffect(() => fim.current?.scrollIntoView({ block: "end" }), [itens, pensando]);
+  // Com chaves: o efeito nao pode devolver nada. scrollIntoView devolve uma Promise nos navegadores novos, e o
+  // React chamaria esse retorno como "limpeza" ao sair da tela (erro "h is not a function").
+  useEffect(() => {
+    fim.current?.scrollIntoView({ block: "end" });
+  }, [itens, pensando]);
 
   function enviar() {
     const t = texto.trim();

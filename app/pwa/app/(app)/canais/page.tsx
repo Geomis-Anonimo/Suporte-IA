@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FormAcao } from "@/components/FormAcao";
 import { FormQr } from "@/components/FormQr";
+import { ErroDaApi } from "@/lib/api";
 import { api } from "@/lib/sessao";
 import type { GrupoWhatsapp, Monitorado, SituacaoWhatsapp } from "@/lib/tipos";
 import {
@@ -19,12 +20,37 @@ function SeletorDeGrupo({ grupos, nome, padrao }: { grupos: GrupoWhatsapp[]; nom
   );
 }
 
+/** Servico do WhatsApp fora do ar ou desligado (502/503 da api) vira aviso na tela; o resto continua sendo erro. */
+async function seDisponivel<T>(chamada: Promise<T>): Promise<T | null> {
+  try {
+    return await chamada;
+  } catch (e) {
+    if (e instanceof ErroDaApi && (e.status === 502 || e.status === 503)) return null;
+    throw e;
+  }
+}
+
 /** WhatsApp (Evolution): conexao, grupo do Geomis, palavras-chave e o que monitorar. Discord fica no Perfil. */
 export default async function PaginaCanais() {
-  const situacao = await api<SituacaoWhatsapp>("/api/agente/whatsapp");
+  const situacao = await seDisponivel(api<SituacaoWhatsapp>("/api/agente/whatsapp"));
+  if (!situacao) {
+    return (
+      <section>
+        <h1>Canais</h1>
+        <p className="aviso">O Discord (conversa e avisos por DM) fica em <Link href="/perfil">Perfil</Link>.</p>
+        <h2>WhatsApp</h2>
+        <div className="cartao">
+          <p>
+            O serviço do WhatsApp está fora do ar ou desligado. Para ligar, na pasta do projeto:{" "}
+            <code>docker compose --profile whatsapp up -d</code>
+          </p>
+        </div>
+      </section>
+    );
+  }
   const conectado = situacao.estado === "CONECTADO";
   const [grupos, monitorados] = await Promise.all([
-    conectado ? api<GrupoWhatsapp[]>("/api/agente/whatsapp/grupos") : Promise.resolve([]),
+    conectado ? seDisponivel(api<GrupoWhatsapp[]>("/api/agente/whatsapp/grupos")).then((g) => g ?? []) : Promise.resolve([]),
     api<Monitorado[]>("/api/agente/whatsapp/monitorados"),
   ]);
   const livres = grupos.filter((g) => g.jid !== situacao.grupoGeomisJid && !monitorados.some((m) => m.jid === g.jid));
