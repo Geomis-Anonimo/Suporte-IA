@@ -85,7 +85,7 @@ public class ProvedorController {
         return TesteResponse.de(provedores.testar(id));
     }
 
-    /** So OpenRouter: modelos que aceitam ferramentas, com preco por 1 milhao de tokens. */
+    /** Provedores nativos: modelos de conversa (no OpenRouter, so os que aceitam ferramentas, com preco). */
     @GetMapping("/{id}/modelos")
     public List<ModeloResponse> modelos(@PathVariable long id) {
         return provedores.modelos(id).stream().map(ModeloResponse::de).toList();

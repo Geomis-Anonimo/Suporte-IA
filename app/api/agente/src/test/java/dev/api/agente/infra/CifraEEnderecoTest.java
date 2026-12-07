@@ -63,6 +63,6 @@ class CifraEEnderecoTest {
     @Test
     void openRouterTemEnderecoFixo() {
         var p = new ProvedorIA(null, TipoProvedor.OPENROUTER, "OR", "https://outro.exemplo/v1", null, null, null, null, null, null, null);
-        assertThat(p.urlBase()).isEqualTo(TipoProvedor.URL_OPENROUTER);
+        assertThat(p.urlBase()).isEqualTo(TipoProvedor.OPENROUTER.urlFixa());
     }
 }

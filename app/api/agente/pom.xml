@@ -35,6 +35,11 @@
       <groupId>org.springframework.ai</groupId>
       <artifactId>spring-ai-openai</artifactId>
     </dependency>
+    <!-- cliente da API Messages da Anthropic (Claude). Tambem sem o starter -->
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-anthropic</artifactId>
+    </dependency>
     <!-- bot do Discord (so conexao de saida com o Gateway). Sem audio: o bot so troca texto -->
     <dependency>
       <groupId>net.dv8tion</groupId>

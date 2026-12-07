@@ -144,12 +144,31 @@ class ProvedorServiceTest {
     }
 
     @Test
-    void semChaveNaoHaConexaoEModelosSoNoOpenRouter() {
+    void nativosTemEnderecoFixoEConferemOComecoDaChave() {
+        ProvedorIA claude = provedores.criar(new DadosProvedor(TipoProvedor.ANTHROPIC, "Claude", "https://outro.exemplo/v1",
+                "claude-sonnet-5-5", null));
+        ProvedorIA gpt = provedores.criar(new DadosProvedor(TipoProvedor.OPENAI, "GPT", null, "gpt-5", 50));
+        ProvedorIA gemini = provedores.criar(new DadosProvedor(TipoProvedor.GEMINI, "Gemini", null, "gemini-2.5-flash", null));
+
+        assertThat(List.of(claude.urlBase(), gpt.urlBase(), gemini.urlBase())).containsExactly(
+                "https://api.anthropic.com/v1", "https://api.openai.com/v1",
+                "https://generativelanguage.googleapis.com/v1beta/openai");
+        assertThatThrownBy(() -> provedores.definirChave(gpt.id(), "sk-ant-api03-" + "x".repeat(20)))
+                .hasMessageContaining("nao parece do OpenAI");
+        assertThatThrownBy(() -> provedores.definirChave(claude.id(), CHAVE)).hasMessageContaining("comeca com sk-ant-");
+        assertThat(provedores.definirChave(claude.id(), "sk-ant-api03-" + "x".repeat(20)).chaveFinal()).isEqualTo("xxxx");
+        assertThat(provedores.definirChave(gpt.id(), "sk-proj-" + "y".repeat(20)).temChave()).isTrue();
+        assertThat(provedores.definirChave(gemini.id(), "AIza" + "z".repeat(35)).temChave()).isTrue();
+        assertThat(provedores.conexao(provedores.obter(claude.id())).tipo()).isEqualTo(TipoProvedor.ANTHROPIC);
+    }
+
+    @Test
+    void semChaveNaoHaConexaoEPersonalizadoNaoTemListaDeModelos() {
         ProvedorIA p = openRouter();
         assertThatThrownBy(() -> provedores.conexao(p)).hasMessageContaining("sem chave");
         ProvedorIA personalizado = provedores.criar(new DadosProvedor(TipoProvedor.PERSONALIZADO, "P", "https://8.8.8.8/v1", "m", null));
-        assertThatThrownBy(() -> provedores.modelos(personalizado.id())).hasMessageContaining("so o OpenRouter");
+        assertThatThrownBy(() -> provedores.modelos(personalizado.id())).hasMessageContaining("personalizado nao tem lista");
         assertThat(Base64.getDecoder().decode("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")).hasSize(32);
-        assertThat(List.of(p.urlBase())).containsExactly(TipoProvedor.URL_OPENROUTER);
+        assertThat(List.of(p.urlBase())).containsExactly(TipoProvedor.OPENROUTER.urlFixa());
     }
 }

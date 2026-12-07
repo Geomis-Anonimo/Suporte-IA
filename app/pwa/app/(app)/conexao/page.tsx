@@ -1,30 +1,31 @@
 import Link from "next/link";
 import { FormAcao } from "@/components/FormAcao";
 import { FormProvedor } from "@/components/FormProvedor";
+import { PROVEDORES } from "@/lib/formato";
 import { api } from "@/lib/sessao";
 import type { ModeloDisponivel, Provedor } from "@/lib/tipos";
 import { ativarProvedor, definirChave, definirModelo, removerProvedor, testarProvedor } from "./acoes";
 
-/** Provedores de IA: provedor -> chave -> modelo -> testar -> ativar. ?modelos=<id> carrega a lista do OpenRouter. */
+/** Provedores de IA: provedor -> chave -> modelo -> testar -> ativar. ?modelos=<id> carrega a lista do provedor nativo. */
 export default async function PaginaConexao({ searchParams }: PageProps<"/conexao">) {
   const { modelos: comModelos } = await searchParams;
   const provedores = await api<Provedor[]>("/api/agente/provedores");
-  const alvoModelos = provedores.find((p) => String(p.id) === comModelos && p.tipo === "OPENROUTER" && p.temChave);
+  const alvoModelos = provedores.find((p) => String(p.id) === comModelos && p.tipo !== "PERSONALIZADO" && p.temChave);
   const modelos = alvoModelos ? await api<ModeloDisponivel[]>(`/api/agente/provedores/${alvoModelos.id}/modelos`) : [];
 
   return (
     <section>
       <h1>Conexão com a IA</h1>
       <p className="aviso">
-        Dica: no OpenRouter, crie uma chave só para o Geomis, com limite de crédito, e desative os provedores que
-        treinam com os seus dados.
+        Dica: crie uma chave de API só para o Geomis, com limite de gasto no painel do provedor. No OpenRouter, desative
+        também os provedores que treinam com os seus dados. Assinaturas (Claude Pro, ChatGPT Plus) não servem aqui.
       </p>
       <ul className="lista">
         {provedores.map((p) => (
           <li key={p.id}>
             <strong>{p.nome}</strong> {p.ativo && <span className="chip">ativo</span>}
             <div className="aviso">
-              {p.tipo === "OPENROUTER" ? "OpenRouter" : `Personalizado · ${p.urlBase}`} · modelo: {p.modelo ?? "não escolhido"} ·
+              {p.tipo === "PERSONALIZADO" ? `Personalizado · ${p.urlBase}` : PROVEDORES[p.tipo].nome} · modelo: {p.modelo ?? "não escolhido"} ·
               chave: {p.chave ?? "não cadastrada"}
               {p.limiteChamadasDia ? ` · limite ${p.limiteChamadasDia} chamadas/dia` : ""}
               {p.ultimoTesteOk != null && (p.ultimoTesteOk ? " · último teste ok" : " · último teste falhou")}
@@ -35,7 +36,7 @@ export default async function PaginaConexao({ searchParams }: PageProps<"/conexa
               <input name="chave" type="password" autoComplete="off" placeholder="Cole a chave" required maxLength={500} aria-label="Chave" />
             </FormAcao>
 
-            {p.tipo === "OPENROUTER" && p.temChave && alvoModelos?.id !== p.id && (
+            {p.tipo !== "PERSONALIZADO" && p.temChave && alvoModelos?.id !== p.id && (
               <p><Link href={`/conexao?modelos=${p.id}`}>Escolher modelo da lista</Link></p>
             )}
             <FormAcao acao={definirModelo} botao="Salvar modelo" className="acoes-linha">
@@ -45,7 +46,8 @@ export default async function PaginaConexao({ searchParams }: PageProps<"/conexa
                 <select name="modelo" defaultValue={p.modelo ?? ""} aria-label="Modelo">
                   {modelos.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.nome} (US$ {m.entradaPorMilhaoUsd ?? "?"} / {m.saidaPorMilhaoUsd ?? "?"} por 1M tokens)
+                      {m.nome}
+                      {m.entradaPorMilhaoUsd != null && ` (US$ ${m.entradaPorMilhaoUsd} / ${m.saidaPorMilhaoUsd ?? "?"} por 1M tokens)`}
                     </option>
                   ))}
                 </select>

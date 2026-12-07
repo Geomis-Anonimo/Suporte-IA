@@ -111,7 +111,7 @@ Tabela `provedor_ia` (uma linha por provedor do usuário; o OpenRouter também �
 |---|---|---|
 | `id` | bigint | |
 | `usuario_id` | bigint | dono; sempre da sessão (§9.3) |
-| `tipo` | texto | `OPENROUTER` ou `PERSONALIZADO` |
+| `tipo` | texto | `OPENROUTER`, `ANTHROPIC`, `OPENAI`, `GEMINI` ou `PERSONALIZADO` |
 | `nome` | texto | só para exibir (ex.: "DeepSeek oficial"); único por usuário |
 | `url_base` | texto | ex.: `https://api.exemplo.com/v1`; no `OPENROUTER` é fixa e não editável |
 | `modelo` | texto | no personalizado é digitado; no OpenRouter vem da lista |

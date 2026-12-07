@@ -38,9 +38,9 @@ import dev.api.agente.core.application.port.CifraPort;
 import dev.api.agente.core.application.port.ModeloIA;
 import dev.api.agente.core.application.port.VerificadorDeEndereco;
 import dev.api.agente.core.application.protecao.ProtecaoDeSaida;
-import dev.api.agente.infra.ia.CatalogoOpenRouter;
+import dev.api.agente.infra.ia.CatalogoDeModelosHttp;
 import dev.api.agente.infra.ia.CifraAesGcm;
-import dev.api.agente.infra.ia.ModeloOpenAiCompativel;
+import dev.api.agente.infra.ia.ModeloPorTipo;
 import dev.api.agente.infra.ia.VerificadorDns;
 import dev.api.agente.infra.persistence.JpaProvedorRepository;
 import dev.api.agente.infra.persistence.ProvedorJpaRepository;
@@ -77,11 +77,11 @@ public class AgenteConfig {
 
     @Bean
     ModeloIA modeloIA(SegredosDoUsuario segredos, JpaProvedorRepository uso, DetectorDeSegredos detector) {
-        return new ModeloIAProtegido(new ModeloOpenAiCompativel(segredos), new ProtecaoDeSaida(detector), segredos, uso);
+        return new ModeloIAProtegido(new ModeloPorTipo(segredos), new ProtecaoDeSaida(detector), segredos, uso);
     }
 
     @Bean
-    CatalogoDeModelos catalogoDeModelos(SegredosDoUsuario segredos) { return new CatalogoOpenRouter(segredos); }
+    CatalogoDeModelos catalogoDeModelos(SegredosDoUsuario segredos) { return new CatalogoDeModelosHttp(segredos); }
 
     @Bean
     ConversaRepository conversaRepository(ConversaJpaRepository c, MensagemJpaRepository m, UsuarioAtualPort usuario) {

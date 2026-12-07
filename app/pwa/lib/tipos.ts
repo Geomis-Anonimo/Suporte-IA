@@ -81,9 +81,11 @@ export type Nota = ResumoNota & { conteudoMd: string; versao: number; atualizado
 
 export type ArvoreSquad = { squad: string | null; notas: ResumoNota[]; projetos: { projeto: string; notas: ResumoNota[] }[] };
 
+export type TipoProvedor = "OPENROUTER" | "ANTHROPIC" | "OPENAI" | "GEMINI" | "PERSONALIZADO";
+
 export type Provedor = {
   id: number;
-  tipo: "OPENROUTER" | "PERSONALIZADO";
+  tipo: TipoProvedor;
   nome: string;
   urlBase: string;
   modelo: string | null;

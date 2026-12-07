@@ -108,8 +108,9 @@ public class ProvedorService {
         String valor = chave == null ? "" : chave.strip();
         if (valor.length() < 8 || valor.length() > 500 || valor.chars().anyMatch(Character::isWhitespace))
             throw new DadosInvalidosException("chave invalida (8 a 500 caracteres, sem espacos)");
-        if (p.tipo() == TipoProvedor.OPENROUTER && !valor.startsWith("sk-or-"))
-            throw new DadosInvalidosException("a chave do OpenRouter comeca com sk-or-");
+        if (!p.tipo().chaveCombina(valor))
+            throw new DadosInvalidosException("essa chave nao parece do " + p.tipo().rotulo()
+                    + " (a dele comeca com " + p.tipo().prefixoChave() + ")");
         repo.gravarChave(id, cifra.cifrar(valor, contexto()), valor.substring(valor.length() - 4));
         return obter(id);
     }
@@ -125,7 +126,7 @@ public class ProvedorService {
         repo.definirAtivo(id, relogio.agora());
     }
 
-    /** OpenRouter: confere a chave e mostra uso/limite. Personalizado: manda "responda ok" pelo proxy de saida. */
+    /** OpenRouter: confere a chave e mostra uso/limite. Os demais: mandam "responda ok" pelo proxy de saida. */
     public ResultadoTeste testar(long id) {
         ProvedorIA p = obter(id);
         Conexao conexao = conexao(p);
@@ -150,7 +151,7 @@ public class ProvedorService {
 
     public List<ModeloDisponivel> modelos(long id) {
         ProvedorIA p = obter(id);
-        if (p.tipo() != TipoProvedor.OPENROUTER) throw new DadosInvalidosException("so o OpenRouter tem lista de modelos");
+        if (!p.tipo().nativo()) throw new DadosInvalidosException("o provedor personalizado nao tem lista de modelos");
         return catalogo.modelos(conexao(p));
     }
 
@@ -158,10 +159,10 @@ public class ProvedorService {
     Conexao conexao(ProvedorIA p) {
         byte[] cifrada = repo.chaveCifrada(p.id()).orElseThrow(() -> new DadosInvalidosException("provedor sem chave"));
         verificarEndereco(p);
-        return new Conexao(p.id(), p.urlBase(), cifra.decifrar(cifrada, contexto()), p.modelo());
+        return new Conexao(p.id(), p.tipo(), p.urlBase(), cifra.decifrar(cifrada, contexto()), p.modelo());
     }
 
-    /** Limite diario do personalizado (cada passo do agente conta uma chamada). */
+    /** Limite diario opcional do provedor (cada passo do agente conta uma chamada). */
     void contarChamada(ProvedorIA p) {
         LocalDate hoje = LocalDate.ofInstant(relogio.agora(), relogio.fuso());
         if (p.limiteChamadasDia() != null && uso.chamadas(p.id(), hoje) >= p.limiteChamadasDia())
@@ -170,7 +171,7 @@ public class ProvedorService {
     }
 
     private void verificarEndereco(ProvedorIA p) {
-        if (p.tipo() == TipoProvedor.PERSONALIZADO) verificador.verificar(p.urlBase());
+        if (!p.tipo().nativo()) verificador.verificar(p.urlBase());
     }
 
     private String contexto() {

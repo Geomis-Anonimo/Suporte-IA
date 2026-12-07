@@ -46,7 +46,7 @@ Navegador ──HTTPS──> Next.js (telas + BFF) ──rede interna──> api
 | Lembretes | `/lembretes` | pronta: listar, criar (única, diária, semanal, mensal), testar envio, excluir |
 | Notas | `/notas`, `/notas?q=`, `/notas/{id}` | pronta: busca, árvore, ver, editar (com versão: 409 se mudou), lixeira, criar |
 | Canais | `/canais` | pronta: WhatsApp (conectar por QR, desconectar, grupo do Geomis, monitorados com pausar/modo/remover, palavras-chave); o Discord fica no Perfil |
-| Conexão | `/conexao` | pronta: provedores (OpenRouter e personalizado), chave cifrada, modelo (lista do OpenRouter), testar, ativar |
+| Conexão | `/conexao` | pronta: provedores (OpenRouter, Anthropic, OpenAI, Gemini e personalizado), chave cifrada, modelo (lista do provedor), testar, ativar |
 | Perfil | `/perfil` | pronta: trocar senha, sessões, aparelhos confiáveis, tokens pessoais (valor mostrado uma vez), vincular o Discord, excluir conta (lógica) |
 | Usuários (admin) | `/usuarios` | pronta: criar, ativar/desativar, zerar tentativas, encerrar sessões, IPs bloqueados. Exige login com senha (token pessoal não administra) |
 

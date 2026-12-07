@@ -1,9 +1,10 @@
 package dev.api.agente.core.application.port;
 
+import dev.api.agente.core.domain.TipoProvedor;
 import java.util.List;
 
 /**
- * Conversa com um modelo de linguagem num endpoint compativel com OpenAI. O unico bean desta porta e o
+ * Conversa com um modelo de linguagem (formato da OpenAI ou API Messages da Anthropic). O unico bean desta porta e o
  * {@code ModeloIAProtegido}, que mascara segredos antes do envio; o adaptador de verdade so e usado por dentro dele.
  * O modelo pode pedir ferramentas ({@link Resposta#chamadas()}), mas nunca as executa: quem executa e o nosso loop.
  */
@@ -43,11 +44,15 @@ public interface ModeloIA {
     /** Ferramenta oferecida ao modelo: nome, descricao e o JSON Schema dos argumentos. */
     record Ferramenta(String nome, String descricao, String esquemaJson) { }
 
-    /** Onde e como chamar. A chave so existe em memoria durante a chamada e nunca aparece em toString/log. */
-    record Conexao(long provedorId, String urlBase, String chave, String modelo) {
+    /**
+     * Onde e como chamar; o tipo decide o formato (Messages da Anthropic ou o da OpenAI). A chave so existe em memoria
+     * durante a chamada e nunca aparece em toString/log.
+     */
+    record Conexao(long provedorId, TipoProvedor tipo, String urlBase, String chave, String modelo) {
         @Override
         public String toString() {
-            return "Conexao[provedor=" + provedorId + ", urlBase=" + urlBase + ", modelo=" + modelo + ", chave=****]";
+            return "Conexao[provedor=" + provedorId + ", tipo=" + tipo + ", urlBase=" + urlBase + ", modelo=" + modelo
+                    + ", chave=****]";
         }
     }
 

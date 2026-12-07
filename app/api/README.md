@@ -21,7 +21,7 @@ app/api/
                    #   resources/db/migration/V202612041000__docs_inicial.sql      -> documento, documento_versao, anexo, contato
   acesso/          # api-acesso: usuarios, login, sessoes, tokens pessoais, admin (rotas /api/acesso, /api/conta, /api/admin)
                    #   e a seguranca HTTP de toda a api (Spring Security); implementa o UsuarioAtualPort do shared
-  agente/          # api-agente: provedores de IA (OpenRouter e compativeis com OpenAI) e o proxy de saida (rotas /api/agente)
+  agente/          # api-agente: provedores de IA (OpenRouter, Anthropic, OpenAI, Gemini e compativeis com OpenAI) e o proxy de saida (rotas /api/agente)
   bootstrap/       # api-bootstrap: ApiApplication + application.properties; gera o api.jar
   scripts/         # criar-token.sh: token pessoal do Claude Code, gravado no .env sem exibir
 ```
@@ -285,15 +285,15 @@ Provedores de IA de cada usuário e o **proxy de saída**: nenhum segredo sai no
 ### Provedores (`/api/agente/provedores`)
 | Método | Rota | Descrição |
 |---|---|---|
-| GET / POST | `/api/agente/provedores` | lista / cria `{tipo, nome, urlBase?, modelo?, limiteChamadasDia?}`. `OPENROUTER` tem endereço fixo; `PERSONALIZADO` é qualquer api compatível com OpenAI |
+| GET / POST | `/api/agente/provedores` | lista / cria `{tipo, nome, urlBase?, modelo?, limiteChamadasDia?}`. Nativos com endereço fixo: `OPENROUTER`, `ANTHROPIC` (API Messages), `OPENAI` e `GEMINI` (endpoint compatível com OpenAI do Google); `PERSONALIZADO` é qualquer api compatível com OpenAI |
 | GET / PUT / DELETE | `/api/agente/provedores/{id}` | **mudar o `urlBase` apaga a chave** (a chave de um serviço nunca vai para outro) |
-| PUT / DELETE | `/api/agente/provedores/{id}/chave` | `{chave}`: guarda **cifrada** (AES-256-GCM); a resposta mostra só `••••` + 4 finais. OpenRouter exige `sk-or-` |
+| PUT / DELETE | `/api/agente/provedores/{id}/chave` | `{chave}`: guarda **cifrada** (AES-256-GCM); a resposta mostra só `••••` + 4 finais. Confere o começo: OpenRouter `sk-or-`, Anthropic `sk-ant-`, OpenAI `sk-` (e recusa chave de outro provedor). Só chave de API: assinatura (Claude Pro, ChatGPT Plus) não serve |
 | POST | `/api/agente/provedores/{id}/ativar` | escolhe o provedor usado pelo agente |
-| POST | `/api/agente/provedores/{id}/testar` | OpenRouter: confere a chave e mostra uso/limite (US$); personalizado: manda "responda ok" pelo proxy |
-| GET | `/api/agente/provedores/{id}/modelos` | só OpenRouter: modelos que aceitam ferramentas, com preço por 1M tokens |
+| POST | `/api/agente/provedores/{id}/testar` | OpenRouter: confere a chave e mostra uso/limite (US$); os demais: mandam "responda ok" pelo proxy |
+| GET | `/api/agente/provedores/{id}/modelos` | nativos: modelos de conversa da conta (OpenRouter: só os que aceitam ferramentas, com preço por 1M tokens; OpenAI e Gemini: filtrados pelo nome, sem áudio/imagem/embeddings) |
 
 - **Endereço do personalizado:** só `https`, sem usuário/senha e sem query. O host **não pode resolver para IP interno** (loopback, rede privada, link-local/metadados da nuvem, CGNAT); isso é conferido ao salvar e a cada chamada. O cliente HTTP **não segue redirecionamento**.
-- **Limite diário** do personalizado (`limiteChamadasDia`): cada chamada ao modelo conta uma; estourou, 429.
+- **Limite diário** opcional (`limiteChamadasDia`, qualquer tipo): cada chamada ao modelo conta uma; estourou, 429. O OpenRouter também mostra uso/limite em US$; nos outros, defina o limite de gasto no painel do provedor.
 - **Chave mestra:** `AGENTE_CHAVE_MESTRA` (32 bytes em base64, `openssl rand -base64 32`), só no ambiente. Sem ela o agente responde 503. **Faça backup dela fora do projeto:** sem a chave, as chaves salvas não se recuperam. O valor cifrado fica ligado ao usuário (dado autenticado do GCM): copiado para outra conta, não decifra.
 - **Erros do provedor** viram mensagens fixas (chave inválida, sem crédito, limite, indisponível; 502). 4xx não repete; 5xx e tempo esgotado tentam mais uma vez.
 

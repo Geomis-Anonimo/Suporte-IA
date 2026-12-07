@@ -9,7 +9,7 @@ import java.util.Locale;
  * Provedor de IA de um usuario. A chave fica cifrada no banco e nunca sai daqui: so {@code chaveFinal} (4 ultimos
  * caracteres) aparece. O endereco e validado aqui (formato) e na infra (o host nao pode apontar para a rede interna).
  *
- * @param limiteChamadasDia controle de uso do PERSONALIZADO (nulo = sem limite)
+ * @param limiteChamadasDia teto de chamadas por dia, em qualquer tipo (nulo = sem limite)
  */
 public record ProvedorIA(Long id, TipoProvedor tipo, String nome, String urlBase, String modelo, String chaveFinal,
                          Integer limiteChamadasDia, Instant ultimoTesteEm, Boolean ultimoTesteOk, Instant criadoEm,
@@ -20,7 +20,7 @@ public record ProvedorIA(Long id, TipoProvedor tipo, String nome, String urlBase
         if (nome == null || nome.isBlank() || nome.strip().length() > 60)
             throw new IllegalArgumentException("nome e obrigatorio (ate 60 caracteres)");
         nome = nome.strip();
-        urlBase = tipo == TipoProvedor.OPENROUTER ? TipoProvedor.URL_OPENROUTER : validarUrl(urlBase);
+        urlBase = tipo.nativo() ? tipo.urlFixa() : validarUrl(urlBase);
         modelo = modelo == null || modelo.isBlank() ? null : modelo.strip();
         if (modelo != null && (modelo.length() > 200 || modelo.chars().anyMatch(Character::isWhitespace)))
             throw new IllegalArgumentException("modelo invalido (sem espacos, ate 200 caracteres)");

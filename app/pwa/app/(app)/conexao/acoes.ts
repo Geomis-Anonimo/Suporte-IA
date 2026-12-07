@@ -12,7 +12,7 @@ import { api } from "@/lib/sessao";
 export async function criarProvedor(_: Estado, form: FormData): Promise<Estado> {
   const dados = z
     .object({
-      tipo: z.enum(["OPENROUTER", "PERSONALIZADO"]),
+      tipo: z.enum(["OPENROUTER", "ANTHROPIC", "OPENAI", "GEMINI", "PERSONALIZADO"]),
       nome: z.string().min(1).max(60),
       urlBase: z.string().max(300).optional(),
       modelo: z.string().max(200).optional(),

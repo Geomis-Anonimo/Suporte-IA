@@ -14,6 +14,7 @@ import dev.api.agente.core.application.port.ModeloIA.Mensagem;
 import dev.api.agente.core.application.port.ModeloIA.Papel;
 import dev.api.agente.core.application.port.UsoRepository;
 import dev.api.agente.core.application.protecao.ProtecaoDeSaida;
+import dev.api.agente.core.domain.TipoProvedor;
 import dev.api.agente.infra.ia.ModeloOpenAiCompativel;
 import dev.api.shared.core.seguranca.DetectorDeSegredos;
 import java.net.InetSocketAddress;
@@ -83,7 +84,7 @@ class ModeloProtegidoTest {
     }
 
     private Conexao conexao() {
-        return new Conexao(1, "http://127.0.0.1:" + servidor.getAddress().getPort() + "/v1", CHAVE_DO_PROVEDOR, "modelo-x");
+        return new Conexao(1, TipoProvedor.PERSONALIZADO, "http://127.0.0.1:" + servidor.getAddress().getPort() + "/v1", CHAVE_DO_PROVEDOR, "modelo-x");
     }
 
     private ModeloIA protegido() {
